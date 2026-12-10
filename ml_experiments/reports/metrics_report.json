@@ -1,0 +1,274 @@
+{
+  "generated_at_utc": "2026-11-25T14:26:12.751329+00:00",
+  "headline_summary": {
+    "test_macro_f1_rule_baseline": 0.8668,
+    "test_macro_f1_memory_gate_lr": 0.9576,
+    "macro_f1_gain_over_rule": 0.0908,
+    "labeled_invalid_chitchat_interception_rate": 0.9773,
+    "session_llm_extraction_call_saving_ratio": 0.7961,
+    "end_to_end_total_token_saving_ratio": 0.6448,
+    "group1_recall_hit_rate": 0.0168,
+    "group2_recall_hit_rate": 1.0,
+    "group3_plan_a_recall_hit_rate": 0.916,
+    "single_turn_gate_latency_ms": 1.8192,
+    "single_turn_bge_retrieval_latency_ms": 5.755
+  },
+  "experiment_1_gate_classification": {
+    "dataset": "test.jsonl",
+    "num_samples": 500,
+    "models": {
+      "rule_keyword_baseline": {
+        "display_name": "关键词正则规则基线 (Rule-Keyword-Gate)",
+        "artifact_size_mb": 0.0,
+        "latency_single_turn": {
+          "avg_ms": 0.0005,
+          "p50_ms": 0.0004,
+          "p95_ms": 0.0007
+        },
+        "hard_negative_skip_accuracy": 0.7043,
+        "accuracy": 0.858,
+        "macro_precision": 0.8758,
+        "macro_recall": 0.8764,
+        "macro_f1": 0.8668,
+        "weighted_f1": 0.8586,
+        "binary_gate": {
+          "memory_precision": 0.8318,
+          "memory_recall": 0.9714,
+          "memory_f1": 0.8962,
+          "invalid_chitchat_interception_rate": 0.75
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9538,
+            "recall": 0.75,
+            "f1": 0.8397,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.7333,
+            "recall": 0.9625,
+            "f1": 0.8324,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.9402,
+            "recall": 0.9167,
+            "f1": 0.9283,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              165,
+              52,
+              3
+            ],
+            [
+              2,
+              154,
+              4
+            ],
+            [
+              6,
+              4,
+              110
+            ]
+          ]
+        }
+      },
+      "memory_gate_lr_default_tau": {
+        "display_name": "MemoryGate-LR (生产默认阈值 τ=0.45)",
+        "threshold_tau": 0.45,
+        "artifact_path": "e:\\AgentProject\\MemoryChat\\backend\\data\\memory_gate.joblib",
+        "artifact_size_kb": 1631.85,
+        "artifact_size_mb": 1.594,
+        "latency_single_turn": {
+          "avg_ms": 1.8192,
+          "p50_ms": 1.6814,
+          "p95_ms": 2.4948
+        },
+        "hard_negative_skip_accuracy": 0.9826,
+        "accuracy": 0.96,
+        "macro_precision": 0.9594,
+        "macro_recall": 0.9528,
+        "macro_f1": 0.9554,
+        "weighted_f1": 0.9599,
+        "binary_gate": {
+          "memory_precision": 0.9822,
+          "memory_recall": 0.9857,
+          "memory_f1": 0.984,
+          "invalid_chitchat_interception_rate": 0.9773
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9817,
+            "recall": 0.9773,
+            "f1": 0.9795,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.9235,
+            "recall": 0.9812,
+            "f1": 0.9515,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.973,
+            "recall": 0.9,
+            "f1": 0.9351,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              215,
+              3,
+              2
+            ],
+            [
+              2,
+              157,
+              1
+            ],
+            [
+              2,
+              10,
+              108
+            ]
+          ]
+        }
+      },
+      "memory_gate_lr_calibrated_tau": {
+        "display_name": "MemoryGate-LR (开发集校准阈值 τ*=0.44)",
+        "threshold_tau": 0.44,
+        "artifact_path": "e:\\AgentProject\\MemoryChat\\backend\\data\\memory_gate.joblib",
+        "artifact_size_kb": 1631.85,
+        "artifact_size_mb": 1.594,
+        "latency_single_turn": {
+          "avg_ms": 1.8192,
+          "p50_ms": 1.6814,
+          "p95_ms": 2.4948
+        },
+        "hard_negative_skip_accuracy": 0.9826,
+        "accuracy": 0.962,
+        "macro_precision": 0.961,
+        "macro_recall": 0.9556,
+        "macro_f1": 0.9576,
+        "weighted_f1": 0.962,
+        "binary_gate": {
+          "memory_precision": 0.9823,
+          "memory_recall": 0.9893,
+          "memory_f1": 0.9858,
+          "invalid_chitchat_interception_rate": 0.9773
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9862,
+            "recall": 0.9773,
+            "f1": 0.9817,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.9235,
+            "recall": 0.9812,
+            "f1": 0.9515,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.9732,
+            "recall": 0.9083,
+            "f1": 0.9397,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              215,
+              3,
+              2
+            ],
+            [
+              2,
+              157,
+              1
+            ],
+            [
+              1,
+              10,
+              109
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "experiment_2_end_to_end_linkage": {
+    "dataset": "dulemon_eval_sessions.jsonl",
+    "num_sessions": 50,
+    "total_messages": 814,
+    "total_user_turns": 407,
+    "total_persona_grounded_references": 119,
+    "simulated_memory_bank_size_per_user": 28.3,
+    "embedding_engine": {
+      "bge_small_zh_v1_5_loaded": true,
+      "bge_model_dir": "e:\\AgentProject\\MemoryChat\\models\\bge-small-zh-v1.5",
+      "bge_encode_all_216_personas_ms": 271.54,
+      "bge_single_query_top5_ms": 5.755,
+      "hash_fallback_single_query_top5_ms": 0.0746
+    },
+    "groups": {
+      "group1_sliding_window_only": {
+        "name": "Group 1: 纯大模型滑动窗口基线 (Window=6, 无长期记忆)",
+        "llm_extraction_calls": 0,
+        "chat_prompt_tokens": 85279,
+        "extraction_llm_tokens": 0,
+        "total_llm_tokens": 85279,
+        "persona_recall_hits": 2,
+        "persona_recall_hit_rate": 0.0168
+      },
+      "group2_every_turn_llm_full_memory": {
+        "name": "Group 2: 纯大模型全量硬抽 + 全量记忆注入 (无小模型)",
+        "llm_extraction_calls": 407,
+        "chat_prompt_tokens": 269773,
+        "extraction_llm_tokens": 115995,
+        "total_llm_tokens": 385768,
+        "persona_recall_hits": 119,
+        "persona_recall_hit_rate": 1.0
+      },
+      "group3_plan_a_small_large_synergy": {
+        "name": "Group 3: MemoryChat 方案 A (MemoryGate-LR 守门 + BGE-512d 混合召回 Top-5)",
+        "llm_extraction_calls": 83,
+        "intercepted_skip_turns": 324,
+        "ungrounded_turn_interception_rate": 0.8414,
+        "llm_extraction_call_saving_ratio": 0.7961,
+        "chat_prompt_tokens": 113376,
+        "extraction_llm_tokens": 23655,
+        "total_llm_tokens": 137031,
+        "extraction_token_saving_ratio_vs_group2": 0.7961,
+        "total_token_saving_ratio_vs_group2": 0.6448,
+        "persona_recall_hits": 109,
+        "persona_recall_hit_rate": 0.916,
+        "pure_unpinned_bge_top5_recall_hit_rate": 0.6218,
+        "hash_fallback_layered_recall_hit_rate": 0.8908
+      }
+    }
+  }
+}

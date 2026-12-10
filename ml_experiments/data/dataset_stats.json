@@ -1,0 +1,86 @@
+{
+  "dataset_name": "MemoryChat-DuLeMon-KvPI-Gate-v1",
+  "sources": [
+    {
+      "name": "Baidu DuLeMon (ACL 2022 Findings)",
+      "url": "https://dialogue.bj.bcebos.com/Knover/DuLeMon.zip",
+      "repo": "https://github.com/PaddlePaddle/Research/tree/master/NLP/ACL2022-DuLeMon",
+      "sha256": "797680b350dcb401cbe6255362c84e32c37363c983ffccaa0c0000bc75e3bde3",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "KvPI Chinese Profile Consistency Dataset (ACL 2021)",
+      "url": "https://raw.githubusercontent.com/songhaoyu/KvPI/master/data/KvPI_test.txt",
+      "repo": "https://github.com/songhaoyu/KvPI",
+      "license": "MIT"
+    },
+    {
+      "name": "MemoryChat Curated AI-Assistant & Adversarial Hard Negatives",
+      "description": "Disjoint programming/tool instructions + third-person/negation hard negatives",
+      "license": "MIT"
+    }
+  ],
+  "total_samples": 4840,
+  "leakage_verification": {
+    "session_overlap_train_dev": 0,
+    "session_overlap_train_test": 0,
+    "session_overlap_dev_test": 0,
+    "text_overlap_train_dev": 0,
+    "text_overlap_train_test": 0,
+    "text_overlap_dev_test": 0
+  },
+  "splits": {
+    "train": {
+      "count": 3840,
+      "unique_sessions": 3495,
+      "avg_text_chars": 21.0,
+      "with_context_ratio": 0.9516,
+      "by_label": {
+        "episodic": 880,
+        "profile": 1240,
+        "skip": 1720
+      },
+      "by_source": {
+        "ai_assistant_hard_neg": 38,
+        "dulemon_both": 757,
+        "dulemon_self": 3018,
+        "kvpi": 27
+      }
+    },
+    "dev": {
+      "count": 500,
+      "unique_sessions": 466,
+      "avg_text_chars": 21.0,
+      "with_context_ratio": 0.962,
+      "by_label": {
+        "episodic": 120,
+        "profile": 160,
+        "skip": 220
+      },
+      "by_source": {
+        "ai_assistant_hard_neg": 8,
+        "dulemon_both": 96,
+        "dulemon_self": 390,
+        "kvpi": 6
+      }
+    },
+    "test": {
+      "count": 500,
+      "unique_sessions": 465,
+      "avg_text_chars": 22.1,
+      "with_context_ratio": 0.948,
+      "by_label": {
+        "episodic": 120,
+        "profile": 160,
+        "skip": 220
+      },
+      "by_source": {
+        "ai_assistant_hard_neg": 8,
+        "dulemon_both": 78,
+        "dulemon_self": 399,
+        "kvpi": 15
+      }
+    }
+  },
+  "eval_multi_turn_sessions": 50
+}

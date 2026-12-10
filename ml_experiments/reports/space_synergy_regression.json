@@ -1,0 +1,802 @@
+{
+  "cloud_not_measured": {
+    "online_answer_accuracy": {
+      "reason": "no_cloud_generation_or_independent_judge_invoked",
+      "status": "not_measured",
+      "value": null
+    },
+    "online_end_to_end_latency": {
+      "reason": "only_local_cpu_components_measured",
+      "status": "not_measured",
+      "value": null
+    },
+    "provider_billing_cost": {
+      "reason": "no_pricing_table_or_billable_cloud_call_used",
+      "status": "not_measured",
+      "value": null
+    },
+    "provider_token_usage": {
+      "reason": "no_provider_stream_or_usage_response_invoked",
+      "status": "not_measured",
+      "value": null
+    }
+  },
+  "components": {
+    "bge_embedder": {
+      "backend": "bge-small-zh-v1.5",
+      "reason": null,
+      "semantic": true,
+      "space_id": "bge-small-zh-v1.5:torch-cls:v1:f658f84a84a203cccfbf7d5228af9791"
+    },
+    "context_builder": "ContextBuilder",
+    "gate_service": {
+      "active_backend": "lr",
+      "available": true,
+      "available_backends": [
+        "lr"
+      ]
+    },
+    "hash_embedder": {
+      "backend": "hash-512",
+      "reason": "bge_disabled",
+      "semantic": false,
+      "space_id": "hash-512:v1"
+    },
+    "hybrid_index": "SpaceHybridIndex(FTS5 + NumPy matrix)",
+    "status": "measured"
+  },
+  "dataset": {
+    "case_count": 40,
+    "case_summaries": [
+      {
+        "case_id": "C01",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_memory"
+      },
+      {
+        "case_id": "C02",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_memory"
+      },
+      {
+        "case_id": "C03",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": false,
+        "expect_no_recall": true,
+        "needs_quote": false,
+        "space_id": "regression_cleanroom",
+        "subcategory": "no_evidence_zero_recall"
+      },
+      {
+        "case_id": "C04",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C05",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "verbatim_episode"
+      },
+      {
+        "case_id": "C06",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_memory"
+      },
+      {
+        "case_id": "C07",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C08",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C09",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_memory"
+      },
+      {
+        "case_id": "C10",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_memory"
+      },
+      {
+        "case_id": "C11",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_memory"
+      },
+      {
+        "case_id": "C12",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_update_latest"
+      },
+      {
+        "case_id": "C13",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": true,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "cross_space_isolation"
+      },
+      {
+        "case_id": "C14",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "verbatim_episode"
+      },
+      {
+        "case_id": "C15",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": false,
+        "expect_no_recall": true,
+        "needs_quote": false,
+        "space_id": "regression_cleanroom",
+        "subcategory": "no_evidence_zero_recall"
+      },
+      {
+        "case_id": "C16",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": true,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "cross_space_isolation"
+      },
+      {
+        "case_id": "C17",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_withdrawal_cascade"
+      },
+      {
+        "case_id": "C18",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "verbatim_episode"
+      },
+      {
+        "case_id": "C19",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "verbatim_episode"
+      },
+      {
+        "case_id": "C20",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C21",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": false,
+        "expect_no_recall": true,
+        "needs_quote": false,
+        "space_id": "regression_cleanroom",
+        "subcategory": "no_evidence_zero_recall"
+      },
+      {
+        "case_id": "C22",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_memory"
+      },
+      {
+        "case_id": "C23",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_memory"
+      },
+      {
+        "case_id": "C24",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": true,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "journal",
+        "subcategory": "cross_space_isolation"
+      },
+      {
+        "case_id": "C25",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_memory"
+      },
+      {
+        "case_id": "C26",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_withdrawal_cascade"
+      },
+      {
+        "case_id": "C27",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_withdrawal_cascade"
+      },
+      {
+        "case_id": "C28",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "verbatim_episode"
+      },
+      {
+        "case_id": "C29",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C30",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_update_latest"
+      },
+      {
+        "case_id": "C31",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": false,
+        "expect_no_recall": true,
+        "needs_quote": false,
+        "space_id": "regression_cleanroom",
+        "subcategory": "no_evidence_zero_recall"
+      },
+      {
+        "case_id": "C32",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": false,
+        "expect_no_recall": true,
+        "needs_quote": false,
+        "space_id": "regression_cleanroom",
+        "subcategory": "no_evidence_zero_recall"
+      },
+      {
+        "case_id": "C33",
+        "category": "long_term_preference",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_memory"
+      },
+      {
+        "case_id": "C34",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C35",
+        "category": "old_exact_recall",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": true,
+        "space_id": "coding",
+        "subcategory": "compressed_original_quote"
+      },
+      {
+        "case_id": "C36",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_update_latest"
+      },
+      {
+        "case_id": "C37",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "note_update_latest"
+      },
+      {
+        "case_id": "C38",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": true,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "cross_space_isolation"
+      },
+      {
+        "case_id": "C39",
+        "category": "correction_or_withdrawal",
+        "cross_space": false,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "coding",
+        "subcategory": "episode_withdrawal_cascade"
+      },
+      {
+        "case_id": "C40",
+        "category": "no_evidence_or_crosstalk",
+        "cross_space": true,
+        "expect_no_recall": false,
+        "needs_quote": false,
+        "space_id": "journal",
+        "subcategory": "cross_space_isolation"
+      }
+    ],
+    "category_counts": {
+      "correction_or_withdrawal": 8,
+      "long_term_preference": 10,
+      "no_evidence_or_crosstalk": 10,
+      "old_exact_recall": 12
+    },
+    "real_backend_database_path": "backend/data/memorychat.db",
+    "real_backend_database_touched": false,
+    "status": "measured",
+    "temporary_sqlite_only": true
+  },
+  "generated_at_utc": "2026-12-08T08:28:13.359751+00:00",
+  "offline_measured": {
+    "correction_and_withdrawal_validation": {
+      "episode_withdrawal_all_cascade_and_preserve_manual": true,
+      "episode_withdrawal_count": 4,
+      "note_update_all_latest_and_versioned": true,
+      "note_update_count": 4,
+      "status": "measured"
+    },
+    "gate_benchmark": {
+      "accuracy": 0.875,
+      "active_backend": "lr",
+      "chitchat_interception_rate": 0.95,
+      "confusion_matrix": [
+        [
+          19,
+          0,
+          1
+        ],
+        [
+          4,
+          8,
+          0
+        ],
+        [
+          0,
+          0,
+          8
+        ]
+      ],
+      "labels": [
+        "skip",
+        "profile",
+        "episodic"
+      ],
+      "macro_f1": 0.874966,
+      "memory_recall": 0.8,
+      "model_source": "backend/data/memory_gate.joblib",
+      "per_class": {
+        "episodic": {
+          "f1": 0.941177,
+          "precision": 0.888889,
+          "recall": 1.0,
+          "support": 8
+        },
+        "profile": {
+          "f1": 0.8,
+          "precision": 1.0,
+          "recall": 0.666667,
+          "support": 12
+        },
+        "skip": {
+          "f1": 0.883721,
+          "precision": 0.826087,
+          "recall": 0.95,
+          "support": 20
+        }
+      },
+      "sample_count": 40,
+      "single_turn_latency_ms": {
+        "max_ms": 4.4775,
+        "mean_ms": 1.6256,
+        "p50_ms": 1.4625,
+        "p95_ms": 3.2635,
+        "status": "measured"
+      },
+      "skipped_llm_call_count": 23,
+      "skipped_llm_call_rate": 0.575,
+      "source": "synthetic_fixed_mix_chitchat_third_person_preference_confirmation",
+      "status": "measured",
+      "threshold_tau": 0.44,
+      "used_context_count": 8
+    },
+    "gate_threshold_scan": {
+      "points": [
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.874966,
+          "memory_recall": 0.8,
+          "skipped_llm_call_rate": 0.575,
+          "tau": 0.3
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.874966,
+          "memory_recall": 0.8,
+          "skipped_llm_call_rate": 0.575,
+          "tau": 0.35
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.874966,
+          "memory_recall": 0.8,
+          "skipped_llm_call_rate": 0.575,
+          "tau": 0.4
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.874966,
+          "memory_recall": 0.8,
+          "skipped_llm_call_rate": 0.575,
+          "tau": 0.44
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.847219,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.6,
+          "tau": 0.48
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.847219,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.6,
+          "tau": 0.52
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.847219,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.6,
+          "tau": 0.56
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.847219,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.6,
+          "tau": 0.6
+        },
+        {
+          "chitchat_interception_rate": 0.95,
+          "macro_f1": 0.847219,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.6,
+          "tau": 0.64
+        },
+        {
+          "chitchat_interception_rate": 1.0,
+          "macro_f1": 0.875244,
+          "memory_recall": 0.75,
+          "skipped_llm_call_rate": 0.625,
+          "tau": 0.68
+        },
+        {
+          "chitchat_interception_rate": 1.0,
+          "macro_f1": 0.845411,
+          "memory_recall": 0.7,
+          "skipped_llm_call_rate": 0.65,
+          "tau": 0.7
+        }
+      ],
+      "source": "offline_gate_service_threshold_scan",
+      "status": "measured"
+    },
+    "group3_category_breakdown": {
+      "correction_or_withdrawal": {
+        "case_count": 8,
+        "recall_hit_rate": 1.0,
+        "status": "measured",
+        "strict_pass_rate": 1.0
+      },
+      "long_term_preference": {
+        "case_count": 10,
+        "recall_hit_rate": 1.0,
+        "status": "measured",
+        "strict_pass_rate": 1.0
+      },
+      "no_evidence_or_crosstalk": {
+        "case_count": 10,
+        "recall_hit_rate": 1.0,
+        "status": "measured",
+        "strict_pass_rate": 1.0
+      },
+      "old_exact_recall": {
+        "case_count": 12,
+        "recall_hit_rate": 1.0,
+        "status": "measured",
+        "strict_pass_rate": 1.0
+      }
+    },
+    "retrieval_diagnostics": {
+      "modes": {
+        "hash_512": {
+          "cross_space_zero_crosstalk_rate": 1.0,
+          "embedding_backend": "hash-512",
+          "no_evidence_zero_false_recall_rate": 1.0,
+          "ranking": "MemoryEmbedder semantic+keyword baseline",
+          "recall_hit_rate": 0.8,
+          "retrieval_latency_ms": {
+            "max_ms": 1.5478,
+            "mean_ms": 0.9542,
+            "p50_ms": 1.0457,
+            "p95_ms": 1.2687,
+            "status": "measured"
+          },
+          "status": "measured"
+        },
+        "hybrid_bge_fts5": {
+          "cross_space_zero_crosstalk_rate": 1.0,
+          "embedding_backend": "bge-small-zh-v1.5",
+          "no_evidence_zero_false_recall_rate": 1.0,
+          "ranking": "SpaceHybridIndex FTS5 + NumPy matrix",
+          "recall_hit_rate": 1.0,
+          "retrieval_latency_ms": {
+            "max_ms": 141.1112,
+            "mean_ms": 25.7868,
+            "p50_ms": 22.9012,
+            "p95_ms": 35.9434,
+            "status": "measured"
+          },
+          "status": "measured"
+        },
+        "local_bge_semantic": {
+          "cross_space_zero_crosstalk_rate": 1.0,
+          "embedding_backend": "bge-small-zh-v1.5",
+          "no_evidence_zero_false_recall_rate": 0.0,
+          "ranking": "MemoryEmbedder semantic+keyword baseline",
+          "recall_hit_rate": 0.771429,
+          "retrieval_latency_ms": {
+            "max_ms": 1.1109,
+            "mean_ms": 0.817,
+            "p50_ms": 0.9551,
+            "p95_ms": 1.0482,
+            "status": "measured"
+          },
+          "status": "measured"
+        }
+      },
+      "seed": 20261208,
+      "status": "measured",
+      "top_k": 5
+    },
+    "scheme_comparison": [
+      {
+        "case_count": 40,
+        "category_counts": {
+          "correction_or_withdrawal": 8,
+          "long_term_preference": 10,
+          "no_evidence_or_crosstalk": 10,
+          "old_exact_recall": 12
+        },
+        "category_strict_pass_rates": {
+          "correction_or_withdrawal": 0.0,
+          "long_term_preference": 0.0,
+          "no_evidence_or_crosstalk": 0.5,
+          "old_exact_recall": 0.0
+        },
+        "cross_space_cases": 5,
+        "cross_space_leakage_count": 0,
+        "cross_space_zero_crosstalk_rate": 1.0,
+        "display_name": "无记忆对照组",
+        "gate_integration": "disabled_memory",
+        "memory_organizer_call_saving_rate": 1.0,
+        "name": "group1_no_memory",
+        "no_evidence_cases": 5,
+        "no_evidence_false_recalls": 0,
+        "no_evidence_zero_false_recall_rate": 1.0,
+        "quote_cases": 7,
+        "quote_recovery_rate": 1.0,
+        "recall_cases": 35,
+        "recall_hit_rate": 0.0,
+        "recall_hits": 0,
+        "retrieval_latency_ms": {
+          "max_ms": 3.8925,
+          "mean_ms": 2.3122,
+          "p50_ms": 1.9537,
+          "p95_ms": 3.7291,
+          "status": "measured"
+        },
+        "status": "measured",
+        "strict_case_pass_count": 5,
+        "strict_case_pass_rate": 0.125
+      },
+      {
+        "case_count": 40,
+        "category_counts": {
+          "correction_or_withdrawal": 8,
+          "long_term_preference": 10,
+          "no_evidence_or_crosstalk": 10,
+          "old_exact_recall": 12
+        },
+        "category_strict_pass_rates": {
+          "correction_or_withdrawal": 1.0,
+          "long_term_preference": 1.0,
+          "no_evidence_or_crosstalk": 1.0,
+          "old_exact_recall": 0.416667
+        },
+        "cross_space_cases": 5,
+        "cross_space_leakage_count": 0,
+        "cross_space_zero_crosstalk_rate": 1.0,
+        "display_name": "Hash-512 + 无门控",
+        "gate_integration": "no_gate_every_turn_organizes",
+        "memory_organizer_call_saving_rate": 0.0,
+        "name": "group2_hash_no_gate",
+        "no_evidence_cases": 5,
+        "no_evidence_false_recalls": 0,
+        "no_evidence_zero_false_recall_rate": 1.0,
+        "quote_cases": 7,
+        "quote_recovery_rate": 1.0,
+        "recall_cases": 35,
+        "recall_hit_rate": 0.8,
+        "recall_hits": 28,
+        "retrieval_latency_ms": {
+          "max_ms": 1.5478,
+          "mean_ms": 0.9542,
+          "p50_ms": 1.0457,
+          "p95_ms": 1.2687,
+          "status": "measured"
+        },
+        "status": "measured",
+        "strict_case_pass_count": 33,
+        "strict_case_pass_rate": 0.825
+      },
+      {
+        "case_count": 40,
+        "category_counts": {
+          "correction_or_withdrawal": 8,
+          "long_term_preference": 10,
+          "no_evidence_or_crosstalk": 10,
+          "old_exact_recall": 12
+        },
+        "category_strict_pass_rates": {
+          "correction_or_withdrawal": 1.0,
+          "long_term_preference": 1.0,
+          "no_evidence_or_crosstalk": 1.0,
+          "old_exact_recall": 1.0
+        },
+        "cross_space_cases": 5,
+        "cross_space_leakage_count": 0,
+        "cross_space_zero_crosstalk_rate": 1.0,
+        "display_name": "BGE + FTS5 混合 + 门控",
+        "gate_forwarded_case_count": 0,
+        "gate_integration": "measured_gate_service_routing",
+        "gate_skipped_case_count": 40,
+        "memory_organizer_call_saving_rate": 0.575,
+        "name": "group3_synergy_bge_hybrid_gate",
+        "no_evidence_cases": 5,
+        "no_evidence_false_recalls": 0,
+        "no_evidence_zero_false_recall_rate": 1.0,
+        "quote_cases": 7,
+        "quote_recovery_rate": 1.0,
+        "recall_cases": 35,
+        "recall_hit_rate": 1.0,
+        "recall_hits": 35,
+        "retrieval_latency_ms": {
+          "max_ms": 141.1112,
+          "mean_ms": 25.7868,
+          "p50_ms": 22.9012,
+          "p95_ms": 35.9434,
+          "status": "measured"
+        },
+        "status": "measured",
+        "strict_case_pass_count": 40,
+        "strict_case_pass_rate": 1.0
+      }
+    ]
+  },
+  "runtime": {
+    "numpy": "2.5.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.3",
+    "sqlite_version": "3.50.4",
+    "status": "measured"
+  },
+  "schema": "memorychat.space_synergy_regression.v1",
+  "scope": "offline_synthetic_40_case_regression_on_disposable_sqlite",
+  "seed": 20261208,
+  "validation": {
+    "all_category_counts_exact": true,
+    "exact_case_count_40": true,
+    "group3_cross_space_leakage_zero": true,
+    "group3_no_evidence_false_recall_zero": true,
+    "group3_quote_recovery_100_percent": true,
+    "group3_strict_pass_100_percent": true,
+    "real_backend_database_untouched": true,
+    "status": "measured"
+  }
+}

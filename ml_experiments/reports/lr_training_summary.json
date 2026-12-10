@@ -1,0 +1,728 @@
+{
+  "architecture": "MemoryGate-LR (Multi-Granularity TF-IDF + Balanced L2 LogisticRegression)",
+  "train_samples": 3840,
+  "dev_samples": 500,
+  "test_samples": 500,
+  "leakage_verification": {
+    "session_overlap_train_dev": 0,
+    "session_overlap_train_test": 0,
+    "session_overlap_dev_test": 0,
+    "text_overlap_train_dev": 0,
+    "text_overlap_train_test": 0,
+    "text_overlap_dev_test": 0
+  },
+  "hyperparameters": {
+    "C": 2.5,
+    "class_weight": "balanced",
+    "char_ngram_range": [
+      1,
+      4
+    ],
+    "char_wb_ngram_range": [
+      2,
+      4
+    ],
+    "word_ngram_range": [
+      1,
+      2
+    ],
+    "vocabulary_size": 63762
+  },
+  "training_time_seconds": 0.9101,
+  "batch_500_infer_ms": 32.905,
+  "artifact_path": "e:\\AgentProject\\MemoryChat\\backend\\data\\memory_gate.joblib",
+  "artifact_size_kb": 1631.85,
+  "calibrated_threshold_tau": 0.44,
+  "threshold_scan_curve": [
+    {
+      "tau": 0.3,
+      "macro_precision": 0.9129,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9073,
+      "binary_memory_precision": 0.9401,
+      "binary_memory_recall": 0.9536,
+      "binary_memory_f1": 0.9468,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.32,
+      "macro_precision": 0.9129,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9073,
+      "binary_memory_precision": 0.9401,
+      "binary_memory_recall": 0.9536,
+      "binary_memory_f1": 0.9468,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.34,
+      "macro_precision": 0.9129,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9073,
+      "binary_memory_precision": 0.9401,
+      "binary_memory_recall": 0.9536,
+      "binary_memory_f1": 0.9468,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.36,
+      "macro_precision": 0.9143,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9079,
+      "binary_memory_precision": 0.9399,
+      "binary_memory_recall": 0.95,
+      "binary_memory_f1": 0.9449,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.38,
+      "macro_precision": 0.9143,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9079,
+      "binary_memory_precision": 0.9399,
+      "binary_memory_recall": 0.95,
+      "binary_memory_f1": 0.9449,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.4,
+      "macro_precision": 0.9143,
+      "macro_recall": 0.9048,
+      "macro_f1": 0.9079,
+      "binary_memory_precision": 0.9399,
+      "binary_memory_recall": 0.95,
+      "binary_memory_f1": 0.9449,
+      "skip_interception_rate": 0.9227
+    },
+    {
+      "tau": 0.42,
+      "macro_precision": 0.9161,
+      "macro_recall": 0.9063,
+      "macro_f1": 0.9096,
+      "binary_memory_precision": 0.9433,
+      "binary_memory_recall": 0.95,
+      "binary_memory_f1": 0.9466,
+      "skip_interception_rate": 0.9273
+    },
+    {
+      "tau": 0.44,
+      "macro_precision": 0.9181,
+      "macro_recall": 0.9078,
+      "macro_f1": 0.9115,
+      "binary_memory_precision": 0.9464,
+      "binary_memory_recall": 0.9464,
+      "binary_memory_f1": 0.9464,
+      "skip_interception_rate": 0.9318
+    },
+    {
+      "tau": 0.46,
+      "macro_precision": 0.9178,
+      "macro_recall": 0.902,
+      "macro_f1": 0.9081,
+      "binary_memory_precision": 0.9559,
+      "binary_memory_recall": 0.9286,
+      "binary_memory_f1": 0.942,
+      "skip_interception_rate": 0.9455
+    },
+    {
+      "tau": 0.48,
+      "macro_precision": 0.9199,
+      "macro_recall": 0.8967,
+      "macro_f1": 0.9052,
+      "binary_memory_precision": 0.9625,
+      "binary_memory_recall": 0.9179,
+      "binary_memory_f1": 0.9397,
+      "skip_interception_rate": 0.9545
+    },
+    {
+      "tau": 0.5,
+      "macro_precision": 0.9257,
+      "macro_recall": 0.8991,
+      "macro_f1": 0.9089,
+      "binary_memory_precision": 0.9734,
+      "binary_memory_recall": 0.9143,
+      "binary_memory_f1": 0.9429,
+      "skip_interception_rate": 0.9682
+    },
+    {
+      "tau": 0.52,
+      "macro_precision": 0.9257,
+      "macro_recall": 0.8991,
+      "macro_f1": 0.9089,
+      "binary_memory_precision": 0.9734,
+      "binary_memory_recall": 0.9143,
+      "binary_memory_f1": 0.9429,
+      "skip_interception_rate": 0.9682
+    },
+    {
+      "tau": 0.54,
+      "macro_precision": 0.9264,
+      "macro_recall": 0.8979,
+      "macro_f1": 0.9082,
+      "binary_memory_precision": 0.977,
+      "binary_memory_recall": 0.9107,
+      "binary_memory_f1": 0.9427,
+      "skip_interception_rate": 0.9727
+    },
+    {
+      "tau": 0.56,
+      "macro_precision": 0.923,
+      "macro_recall": 0.8888,
+      "macro_f1": 0.9011,
+      "binary_memory_precision": 0.9766,
+      "binary_memory_recall": 0.8929,
+      "binary_memory_f1": 0.9328,
+      "skip_interception_rate": 0.9727
+    },
+    {
+      "tau": 0.58,
+      "macro_precision": 0.9274,
+      "macro_recall": 0.8898,
+      "macro_f1": 0.9032,
+      "binary_memory_precision": 0.9842,
+      "binary_memory_recall": 0.8893,
+      "binary_memory_f1": 0.9343,
+      "skip_interception_rate": 0.9818
+    },
+    {
+      "tau": 0.6,
+      "macro_precision": 0.9255,
+      "macro_recall": 0.8802,
+      "macro_f1": 0.896,
+      "binary_memory_precision": 0.9878,
+      "binary_memory_recall": 0.8679,
+      "binary_memory_f1": 0.924,
+      "skip_interception_rate": 0.9864
+    },
+    {
+      "tau": 0.62,
+      "macro_precision": 0.9253,
+      "macro_recall": 0.8774,
+      "macro_f1": 0.8939,
+      "binary_memory_precision": 0.9877,
+      "binary_memory_recall": 0.8607,
+      "binary_memory_f1": 0.9198,
+      "skip_interception_rate": 0.9864
+    },
+    {
+      "tau": 0.64,
+      "macro_precision": 0.9287,
+      "macro_recall": 0.8777,
+      "macro_f1": 0.8949,
+      "binary_memory_precision": 0.9959,
+      "binary_memory_recall": 0.8571,
+      "binary_memory_f1": 0.9213,
+      "skip_interception_rate": 0.9955
+    },
+    {
+      "tau": 0.66,
+      "macro_precision": 0.9265,
+      "macro_recall": 0.8693,
+      "macro_f1": 0.8878,
+      "binary_memory_precision": 0.9958,
+      "binary_memory_recall": 0.8429,
+      "binary_memory_f1": 0.913,
+      "skip_interception_rate": 0.9955
+    },
+    {
+      "tau": 0.68,
+      "macro_precision": 0.9221,
+      "macro_recall": 0.8596,
+      "macro_f1": 0.8792,
+      "binary_memory_precision": 0.9957,
+      "binary_memory_recall": 0.8286,
+      "binary_memory_f1": 0.9045,
+      "skip_interception_rate": 0.9955
+    },
+    {
+      "tau": 0.7,
+      "macro_precision": 0.919,
+      "macro_recall": 0.8499,
+      "macro_f1": 0.871,
+      "binary_memory_precision": 0.9956,
+      "binary_memory_recall": 0.8107,
+      "binary_memory_f1": 0.8937,
+      "skip_interception_rate": 0.9955
+    }
+  ],
+  "dev_metrics_at_best_tau": {
+    "accuracy": 0.916,
+    "macro_precision": 0.9181,
+    "macro_recall": 0.9078,
+    "macro_f1": 0.9115,
+    "weighted_f1": 0.9157,
+    "binary_gate": {
+      "memory_precision": 0.9464,
+      "memory_recall": 0.9464,
+      "memory_f1": 0.9464,
+      "invalid_chitchat_interception_rate": 0.9318
+    },
+    "per_class": {
+      "skip": {
+        "precision": 0.9318,
+        "recall": 0.9318,
+        "f1": 0.9318,
+        "support": 220
+      },
+      "profile": {
+        "precision": 0.8786,
+        "recall": 0.95,
+        "f1": 0.9129,
+        "support": 160
+      },
+      "episodic": {
+        "precision": 0.9439,
+        "recall": 0.8417,
+        "f1": 0.8899,
+        "support": 120
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "skip",
+        "profile",
+        "episodic"
+      ],
+      "matrix": [
+        [
+          205,
+          10,
+          5
+        ],
+        [
+          7,
+          152,
+          1
+        ],
+        [
+          8,
+          11,
+          101
+        ]
+      ]
+    }
+  },
+  "test_metrics_at_best_tau": {
+    "accuracy": 0.962,
+    "macro_precision": 0.961,
+    "macro_recall": 0.9556,
+    "macro_f1": 0.9576,
+    "weighted_f1": 0.962,
+    "binary_gate": {
+      "memory_precision": 0.9823,
+      "memory_recall": 0.9893,
+      "memory_f1": 0.9858,
+      "invalid_chitchat_interception_rate": 0.9773
+    },
+    "per_class": {
+      "skip": {
+        "precision": 0.9862,
+        "recall": 0.9773,
+        "f1": 0.9817,
+        "support": 220
+      },
+      "profile": {
+        "precision": 0.9235,
+        "recall": 0.9812,
+        "f1": 0.9515,
+        "support": 160
+      },
+      "episodic": {
+        "precision": 0.9732,
+        "recall": 0.9083,
+        "f1": 0.9397,
+        "support": 120
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "skip",
+        "profile",
+        "episodic"
+      ],
+      "matrix": [
+        [
+          215,
+          3,
+          2
+        ],
+        [
+          2,
+          157,
+          1
+        ],
+        [
+          1,
+          10,
+          109
+        ]
+      ]
+    }
+  },
+  "test_metrics_at_default_045": {
+    "accuracy": 0.96,
+    "macro_precision": 0.9594,
+    "macro_recall": 0.9528,
+    "macro_f1": 0.9554,
+    "weighted_f1": 0.9599,
+    "binary_gate": {
+      "memory_precision": 0.9822,
+      "memory_recall": 0.9857,
+      "memory_f1": 0.984,
+      "invalid_chitchat_interception_rate": 0.9773
+    },
+    "per_class": {
+      "skip": {
+        "precision": 0.9817,
+        "recall": 0.9773,
+        "f1": 0.9795,
+        "support": 220
+      },
+      "profile": {
+        "precision": 0.9235,
+        "recall": 0.9812,
+        "f1": 0.9515,
+        "support": 160
+      },
+      "episodic": {
+        "precision": 0.973,
+        "recall": 0.9,
+        "f1": 0.9351,
+        "support": 120
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "skip",
+        "profile",
+        "episodic"
+      ],
+      "matrix": [
+        [
+          215,
+          3,
+          2
+        ],
+        [
+          2,
+          157,
+          1
+        ],
+        [
+          2,
+          10,
+          108
+        ]
+      ]
+    }
+  },
+  "top_15_discriminative_ngrams": {
+    "skip": [
+      {
+        "ngram": "你",
+        "feature_group": "char",
+        "weight": 2.3027
+      },
+      {
+        "ngram": "？",
+        "feature_group": "char_wb",
+        "weight": 2.1758
+      },
+      {
+        "ngram": "那",
+        "feature_group": "char",
+        "weight": 1.6907
+      },
+      {
+        "ngram": "很多人",
+        "feature_group": "char_wb",
+        "weight": 1.4667
+      },
+      {
+        "ngram": "多人",
+        "feature_group": "char_wb",
+        "weight": 1.414
+      },
+      {
+        "ngram": "很多",
+        "feature_group": "char_wb",
+        "weight": 1.1804
+      },
+      {
+        "ngram": "吗？",
+        "feature_group": "char_wb",
+        "weight": 1.1641
+      },
+      {
+        "ngram": "吧",
+        "feature_group": "char",
+        "weight": 1.1527
+      },
+      {
+        "ngram": "那你",
+        "feature_group": "char_wb",
+        "weight": 1.1375
+      },
+      {
+        "ngram": "人",
+        "feature_group": "char",
+        "weight": 1.1194
+      },
+      {
+        "ngram": "很",
+        "feature_group": "char",
+        "weight": 1.0945
+      },
+      {
+        "ngram": "吗",
+        "feature_group": "char",
+        "weight": 1.0743
+      },
+      {
+        "ngram": "多",
+        "feature_group": "char",
+        "weight": 1.0224
+      },
+      {
+        "ngram": "么",
+        "feature_group": "char",
+        "weight": 0.9832
+      },
+      {
+        "ngram": "啊",
+        "feature_group": "char",
+        "weight": 0.8731
+      }
+    ],
+    "profile": [
+      {
+        "ngram": "我是",
+        "feature_group": "char_wb",
+        "weight": 4.7387
+      },
+      {
+        "ngram": "我",
+        "feature_group": "char",
+        "weight": 3.0422
+      },
+      {
+        "ngram": "我喜",
+        "feature_group": "char_wb",
+        "weight": 2.8075
+      },
+      {
+        "ngram": "我喜欢",
+        "feature_group": "char_wb",
+        "weight": 2.8075
+      },
+      {
+        "ngram": "喜欢",
+        "feature_group": "char_wb",
+        "weight": 2.2722
+      },
+      {
+        "ngram": "喜",
+        "feature_group": "char",
+        "weight": 2.0094
+      },
+      {
+        "ngram": "我最喜欢",
+        "feature_group": "word",
+        "weight": 1.9673
+      },
+      {
+        "ngram": "欢",
+        "feature_group": "char",
+        "weight": 1.9541
+      },
+      {
+        "ngram": "我在",
+        "feature_group": "char_wb",
+        "weight": 1.8031
+      },
+      {
+        "ngram": "是",
+        "feature_group": "char",
+        "weight": 1.6857
+      },
+      {
+        "ngram": "我经",
+        "feature_group": "char_wb",
+        "weight": 1.4757
+      },
+      {
+        "ngram": "我经常",
+        "feature_group": "char_wb",
+        "weight": 1.4757
+      },
+      {
+        "ngram": "我每天",
+        "feature_group": "char_wb",
+        "weight": 1.3438
+      },
+      {
+        "ngram": "我每",
+        "feature_group": "char_wb",
+        "weight": 1.3029
+      },
+      {
+        "ngram": "我养",
+        "feature_group": "char_wb",
+        "weight": 1.1685
+      }
+    ],
+    "episodic": [
+      {
+        "ngram": "最近",
+        "feature_group": "char_wb",
+        "weight": 5.5187
+      },
+      {
+        "ngram": "近",
+        "feature_group": "char",
+        "weight": 4.6388
+      },
+      {
+        "ngram": "最",
+        "feature_group": "char",
+        "weight": 3.9875
+      },
+      {
+        "ngram": "刚",
+        "feature_group": "char",
+        "weight": 2.5979
+      },
+      {
+        "ngram": "我最近",
+        "feature_group": "char_wb",
+        "weight": 2.5262
+      },
+      {
+        "ngram": "我最",
+        "feature_group": "char_wb",
+        "weight": 1.9591
+      },
+      {
+        "ngram": "去",
+        "feature_group": "char",
+        "weight": 1.7615
+      },
+      {
+        "ngram": "明天",
+        "feature_group": "char_wb",
+        "weight": 1.6303
+      },
+      {
+        "ngram": "周",
+        "feature_group": "char",
+        "weight": 1.5247
+      },
+      {
+        "ngram": "打算",
+        "feature_group": "char_wb",
+        "weight": 1.5107
+      },
+      {
+        "ngram": "我",
+        "feature_group": "char",
+        "weight": 1.501
+      },
+      {
+        "ngram": "打算去",
+        "feature_group": "char_wb",
+        "weight": 1.4943
+      },
+      {
+        "ngram": "算去",
+        "feature_group": "char_wb",
+        "weight": 1.4943
+      },
+      {
+        "ngram": "明",
+        "feature_group": "char",
+        "weight": 1.4505
+      },
+      {
+        "ngram": "了",
+        "feature_group": "char",
+        "weight": 1.3097
+      }
+    ]
+  },
+  "backend_compatibility": {
+    "compatible": true,
+    "loaded_from": "e:\\AgentProject\\MemoryChat\\backend\\data\\memory_gate.joblib",
+    "smoke_cases": [
+      {
+        "text": "哈哈哈好的谢谢，帮我写一段快速排序代码",
+        "predicted": "skip",
+        "expected_any_of": [
+          "skip"
+        ],
+        "confidence": 0.9209,
+        "probs": {
+          "episodic": 0.0444,
+          "profile": 0.0346,
+          "skip": 0.9209
+        },
+        "passed": true
+      },
+      {
+        "text": "我是计算机专业学生，平时写Python后端偏爱用FastAPI",
+        "predicted": "profile",
+        "expected_any_of": [
+          "profile"
+        ],
+        "confidence": 0.8659,
+        "probs": {
+          "episodic": 0.0499,
+          "profile": 0.8659,
+          "skip": 0.0843
+        },
+        "passed": true
+      },
+      {
+        "text": "下周五之前我要提交综合实习报告，这几天都在赶进度",
+        "predicted": "episodic",
+        "expected_any_of": [
+          "episodic"
+        ],
+        "confidence": 0.9139,
+        "probs": {
+          "episodic": 0.9139,
+          "profile": 0.029,
+          "skip": 0.0571
+        },
+        "passed": true
+      },
+      {
+        "text": "我平时喝咖啡只喝无糖美式",
+        "predicted": "profile",
+        "expected_any_of": [
+          "profile"
+        ],
+        "confidence": 0.9058,
+        "probs": {
+          "episodic": 0.0385,
+          "profile": 0.9058,
+          "skip": 0.0556
+        },
+        "passed": true
+      },
+      {
+        "text": "我室友平时每天早上六点起床背单词，帮他推荐一款闹钟吧",
+        "predicted": "skip",
+        "expected_any_of": [
+          "skip"
+        ],
+        "confidence": 0.7296,
+        "probs": {
+          "episodic": 0.1168,
+          "profile": 0.1537,
+          "skip": 0.7296
+        },
+        "passed": true
+      }
+    ]
+  }
+}

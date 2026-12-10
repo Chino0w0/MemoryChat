@@ -1,0 +1,4 @@
+# Optional: install into the backend interpreter from a compatible local wheelhouse.
+# python -m pip install --no-index --find-links WHEELHOUSE -r backend/requirements-bge.txt
+# Model files: models/bge-small-zh-v1.5 or MEMORYCHAT_BGE_MODEL_DIR; no runtime downloads.
+sentence-transformers

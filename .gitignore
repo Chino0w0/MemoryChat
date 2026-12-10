@@ -8,12 +8,24 @@ backend/.venv/
 .pytest_cache/
 *.egg-info/
 
-# Local SQLite & runtime artifacts
+# Local SQLite, ML weights & large raw archives
 backend/data/
+models/
+ml_experiments/data/raw/
+ml_experiments/checkpoints/
 *.db
 *.db-shm
 *.db-wal
 *.joblib
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.msgpack
+*.h5
+*.zip
+*.tar.gz
 
 # Node / Frontend
 node_modules/
@@ -27,3 +39,8 @@ dist/
 Thumbs.db
 .env
 .env.local
+
+# Private local trial: chats, logs, portable runtime and GGUF weights
+.memorychat-lab/
+.codex-safe-tmp*/
+mc-wire-*/

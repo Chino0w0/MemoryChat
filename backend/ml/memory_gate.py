@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
 import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-GateLabel = Literal["skip", "profile", "episodic"]
+from contracts import GateLabel, GateResult
+
+# Backward-compatible alias for existing callers/tests
+GateDecision = GateResult
 
 INITIAL_CORPUS: list[tuple[str, GateLabel]] = [
     ("哈哈哈好的谢谢你", "skip"),
@@ -49,20 +50,25 @@ INITIAL_CORPUS: list[tuple[str, GateLabel]] = [
 ]
 
 
-@dataclass
-class GateDecision:
-    label: GateLabel
-    confidence: float
-    probs: dict[str, float]
-
-
 class MemoryGateClassifier:
     """Plan A Small Model #1: Fast Chinese memory-worthiness 3-class classifier."""
 
-    def __init__(self, model_path: str | Path | None = None, threshold: float = 0.45):
-        self.threshold = threshold
-        if model_path and Path(model_path).exists():
-            self.pipeline: Pipeline = joblib.load(model_path)
+    def __init__(self, model_path: str | Path | None = None, threshold: float | None = None):
+        default_tau = 0.45
+        self.threshold = threshold if threshold is not None else default_tau
+        self.model_source = "builtin-seed"
+
+        if model_path is not None:
+            loaded = joblib.load(model_path)
+            if isinstance(loaded, dict) and ("pipeline" in loaded or "model" in loaded):
+                self.pipeline: Pipeline = loaded.get("pipeline") or loaded["model"]
+                if threshold is None and ("threshold" in loaded or "tau" in loaded):
+                    self.threshold = float(loaded.get("threshold") or loaded["tau"])
+            else:
+                self.pipeline = loaded
+                if threshold is None and hasattr(loaded, "memorychat_threshold"):
+                    self.threshold = float(getattr(loaded, "memorychat_threshold"))
+            self.model_source = str(Path(model_path))
         else:
             self.pipeline = self._build_pipeline()
             texts, labels = zip(*INITIAL_CORPUS)
@@ -96,21 +102,23 @@ class MemoryGateClassifier:
     def fit(self, texts: list[str], labels: list[GateLabel]) -> None:
         self.pipeline.fit(texts, labels)
 
-    def predict(self, text: str) -> GateDecision:
+    def predict(self, text: str) -> GateResult:
         cleaned = (text or "").strip()
         if len(cleaned) < 4:
-            return GateDecision(label="skip", confidence=1.0, probs={"skip": 1.0, "profile": 0.0, "episodic": 0.0})
+            return GateResult(label="skip", confidence=1.0, probs={"skip": 1.0, "profile": 0.0, "episodic": 0.0})
 
         raw_probs = self.pipeline.predict_proba([cleaned])[0]
         classes = list(self.pipeline.classes_)
         prob_map = {str(cls): round(float(p), 4) for cls, p in zip(classes, raw_probs)}
 
-        best_non_skip: GateLabel = "profile" if prob_map.get("profile", 0.0) >= prob_map.get("episodic", 0.0) else "episodic"
+        best_non_skip: GateLabel = (
+            "profile" if prob_map.get("profile", 0.0) >= prob_map.get("episodic", 0.0) else "episodic"
+        )
         non_skip_conf = prob_map.get(best_non_skip, 0.0)
 
         if non_skip_conf >= self.threshold and non_skip_conf > prob_map.get("skip", 0.0):
-            return GateDecision(label=best_non_skip, confidence=non_skip_conf, probs=prob_map)
-        return GateDecision(label="skip", confidence=prob_map.get("skip", 0.0), probs=prob_map)
+            return GateResult(label=best_non_skip, confidence=non_skip_conf, probs=prob_map)
+        return GateResult(label="skip", confidence=prob_map.get("skip", 0.0), probs=prob_map)
 
     def save(self, path: str | Path) -> None:
         target = Path(path)

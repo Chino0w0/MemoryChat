@@ -1,28 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
-import { api } from '../api';
+import { X } from 'lucide-react';
+import { isOfficialDeepSeek } from '../deepseek';
 import { useChatStore } from '../store/useChatStore';
+import { PROVIDER_REMOVED_NOTICE } from '../store/slices/providerSlice';
+import type { ModelProvider } from '../types';
+import { WorkerSettings } from './WorkerSettings';
+import { ProviderForm } from './settings/ProviderForm';
+import { ProviderListRail } from './settings/ProviderListRail';
+
+function newDraft(provider?: ModelProvider) {
+  const version = globalThis.crypto.getRandomValues(new Uint32Array(3)).join('-');
+  return { version, id: provider?.id ?? `provider-${version}`, provider };
+}
 
 export function ModelSettings() {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const { settingsOpen, providers, setSettingsOpen, saveProvider, deleteProvider } = useChatStore();
-
-  const [providerId, setProviderId] = useState('custom-1');
-  const [name, setName] = useState('');
-  const [baseUrl, setBaseUrl] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [modelsText, setModelsText] = useState('');
-  const [statusMsg, setStatusMsg] = useState('');
+  const { settingsOpen, setSettingsOpen, providers, selectedProviderId, notice, health } = useChatStore();
+  const initialChatBinding = useChatStore(s => !s.selectedProviderId && !s.selectedModel && !s.messages.length);
+  const [draft, setDraft] = useState(() => newDraft());
+  const [tab, setTab] = useState<'connect' | 'worker'>('connect');
+  const wasOpen = useRef(false);
+  const lastSavedId = useRef<string>();
 
   useEffect(() => {
-    if (providers.length > 0) {
-      const p = providers[0];
-      setProviderId(p.id);
-      setName(p.name);
-      setBaseUrl(p.base_url);
-      setModelsText(p.models.join(', '));
+    if (settingsOpen && (!wasOpen.current || (lastSavedId.current === draft.id && !providers.some(p => p.id === draft.id)))) {
+      setDraft(newDraft(providers.find(p => p.id === selectedProviderId) ?? providers[0]));
+      setTab('connect');
     }
-  }, [providers, settingsOpen]);
+    wasOpen.current = settingsOpen;
+    lastSavedId.current = providers.some(p => p.id === draft.id) ? draft.id : undefined;
+  }, [draft.id, providers, selectedProviderId, settingsOpen]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -34,11 +41,9 @@ export function ModelSettings() {
     }
   }, [settingsOpen]);
 
-  // Coordinate-checked light-dismiss fallback when <dialog closedby="any"> is unsupported
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-
     const handleClose = () => {
       dialog.returnValue = '';
       setSettingsOpen(false);
@@ -52,13 +57,9 @@ export function ModelSettings() {
         const r = dialog.getBoundingClientRect();
         return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
       };
-      const onDown = (e: PointerEvent) => {
-        pressedOutside = e.target === dialog && isOutside(e);
-      };
+      const onDown = (e: PointerEvent) => { pressedOutside = e.target === dialog && isOutside(e); };
       const onUp = (e: PointerEvent) => {
-        if (pressedOutside && e.target === dialog && isOutside(e)) {
-          dialog.close();
-        }
+        if (pressedOutside && e.target === dialog && isOutside(e)) dialog.close();
         pressedOutside = false;
       };
       dialog.addEventListener('pointerdown', onDown);
@@ -68,56 +69,15 @@ export function ModelSettings() {
         dialog.removeEventListener('pointerup', onUp);
       };
     }
-
     return () => {
       dialog.removeEventListener('close', handleClose);
       cleanupFallback?.();
     };
   }, [setSettingsOpen]);
 
-  const startNewBlank = () => {
-    setProviderId(`provider-${Date.now().toString().slice(-4)}`);
-    setName('');
-    setBaseUrl('');
-    setApiKey('');
-    setModelsText('');
-    setStatusMsg('');
-  };
-
-  const handleTest = async () => {
-    if (!baseUrl.trim()) return;
-    setStatusMsg('正在测试连接...');
-    try {
-      const res = await api.testProvider({ base_url: baseUrl.trim(), api_key: apiKey.trim() });
-      if (res.models.length > 0 && !modelsText.trim()) {
-        setModelsText(res.models.slice(0, 5).join(', '));
-      }
-      setStatusMsg(`连接成功（发现 ${res.models.length} 个模型）`);
-    } catch (err) {
-      setStatusMsg(`连接失败：${err instanceof Error ? err.message : '未知错误'}`);
-    }
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const models = modelsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!name.trim() || !baseUrl.trim() || models.length === 0) {
-      setStatusMsg('请填写服务商名称、API 地址及至少一个模型 ID');
-      return;
-    }
-    await saveProvider({
-      id: providerId,
-      name: name.trim(),
-      base_url: baseUrl.trim(),
-      api_key: apiKey.trim(),
-      models,
-    });
-    setApiKey('');
-    dialogRef.current?.close('saved');
-  };
+  const storage = health?.storage;
+  const readOnly = storage?.writable === false || Boolean(storage?.status && storage.status !== 'current');
+  const autoFocusKey = Boolean(draft.provider && isOfficialDeepSeek(draft.provider.base_url) && !draft.provider.has_key);
 
   return (
     <dialog
@@ -125,157 +85,67 @@ export function ModelSettings() {
       aria-labelledby="model-settings-heading"
       {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div className="flex h-[430px]">
-        {/* Left Provider Rail */}
-        <div
-          className="w-[196px] border-r p-3 flex flex-col justify-between"
-          style={{ background: 'var(--mc-sidebar)', borderColor: 'var(--mc-border)' }}
-        >
-          <div>
-            <h1
-              id="model-settings-heading"
-              className="text-xs font-semibold px-2 pb-2 m-0"
-              style={{ color: 'var(--mc-fg-muted)' }}
-            >
-              模型服务商
-            </h1>
-            <div className="space-y-1 text-[13px]">
-              {providers.map((p) => (
-                <div
-                  key={p.id}
-                  onClick={() => {
-                    setProviderId(p.id);
-                    setName(p.name);
-                    setBaseUrl(p.base_url);
-                    setModelsText(p.models.join(', '));
-                    setApiKey('');
-                    setStatusMsg('');
-                  }}
-                  className="group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer"
-                  style={{
-                    background: p.id === providerId ? 'var(--mc-surface)' : 'transparent',
-                  }}
-                >
-                  <span className="truncate font-medium">{p.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`移除服务商 ${p.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteProvider(p.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 cursor-pointer"
-                    style={{ color: 'var(--mc-fg-muted)' }}
-                  >
-                    <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={startNewBlank}
-            className="w-full h-8 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-            style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}
-          >
-            <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
-            添加服务商
-          </button>
-        </div>
-
-        {/* Right Configuration Form */}
-        <form onSubmit={handleSave} className="flex-1 p-5 flex flex-col justify-between text-xs">
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">接口配置</span>
-              <button
-                type="button"
-                aria-label="关闭设置弹窗"
-                onClick={() => dialogRef.current?.close()}
-                className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
-                style={{ color: 'var(--mc-fg-muted)' }}
-              >
-                <X size={16} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-
-            <label className="block space-y-1">
-              <span style={{ color: 'var(--mc-fg-muted)' }}>服务商名称</span>
-              <input
-                aria-label="服务商名称"
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="例如：DeepSeek / Gemini / 本地 Ollama"
-                className="w-full h-8 px-2.5 rounded-lg border outline-none"
-                style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span style={{ color: 'var(--mc-fg-muted)' }}>API 地址 (Base URL)</span>
-              <input
-                aria-label="API 地址"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://api.example.com/v1"
-                className="w-full h-8 px-2.5 rounded-lg border outline-none font-mono"
-                style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span style={{ color: 'var(--mc-fg-muted)' }}>API 密钥 (API Key)</span>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  aria-label="API 密钥"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="填入 API Key（本地模型可留空）"
-                  className="flex-1 h-8 px-2.5 rounded-lg border outline-none font-mono"
-                  style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}
-                />
+      <header className="flex items-center justify-between gap-3 px-4 py-2.5 border-b" style={{ borderColor: 'var(--mc-border)' }}>
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 id="model-settings-heading" className="font-semibold text-sm shrink-0">模型设置</h1>
+          <div role="tablist" aria-label="模型设置分类" className="inline-flex p-0.5 rounded-lg border text-xs" style={{ background: 'var(--mc-sidebar)', borderColor: 'var(--mc-border)' }}>
+            {([
+              { id: 'connect', label: '模型接入' },
+              { id: 'worker', label: '记忆整理模型' },
+            ] as const).map(item => {
+              const active = tab === item.id;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={handleTest}
-                  className="h-8 px-3 rounded-lg border font-medium cursor-pointer"
-                  style={{ borderColor: 'var(--mc-border)' }}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(item.id)}
+                  className="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
+                  style={{
+                    background: active ? 'var(--mc-elevated)' : 'transparent',
+                    color: active ? 'var(--mc-fg)' : 'var(--mc-fg-muted)',
+                  }}
                 >
-                  测试并拉取模型
+                  {item.label}
                 </button>
-              </div>
-            </label>
-
-            <label className="block space-y-1">
-              <span style={{ color: 'var(--mc-fg-muted)' }}>可用模型 ID（英文逗号分隔）</span>
-              <input
-                aria-label="可用模型 ID"
-                value={modelsText}
-                onChange={(e) => setModelsText(e.target.value)}
-                placeholder="deepseek-chat, gemini-2.5-flash"
-                className="w-full h-8 px-2.5 rounded-lg border outline-none font-mono"
-                style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}
-              />
-            </label>
+              );
+            })}
           </div>
+        </div>
+        <button type="button" aria-label="关闭设置弹窗" onClick={() => dialogRef.current?.close()} className="w-8 h-8 grid place-items-center rounded-lg cursor-pointer" style={{ color: 'var(--mc-fg-muted)' }}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      </header>
 
-          <div
-            className="flex items-center justify-between pt-3 border-t"
-            style={{ borderColor: 'var(--mc-border)' }}
-          >
-            <span style={{ color: 'var(--mc-fg-muted)' }}>{statusMsg || '兼容 OpenAI /v1 协议端点'}</span>
-            <button
-              type="submit"
-              className="h-8 px-4 rounded-lg font-medium cursor-pointer"
-              style={{ background: 'var(--mc-primary)', color: 'var(--mc-primary-fg)' }}
-            >
-              保存配置
-            </button>
-          </div>
-        </form>
+      {readOnly && (
+        <p role="alert" className="px-4 py-2 text-xs border-b" style={{ borderColor: 'var(--mc-border)', background: 'var(--mc-sidebar)' }}>
+          {storage?.hint || '当前数据库只读，配置无法保存。请检查数据库状态后重试。'}
+        </p>
+      )}
+      {notice.startsWith(PROVIDER_REMOVED_NOTICE) && <p role="status" className="px-4 py-2 text-xs">{notice}</p>}
+
+      <div role="tabpanel" hidden={tab !== 'connect'} className={tab === 'connect' ? 'mc-settings-body flex min-h-0' : 'hidden'}>
+        <ProviderListRail
+          providers={providers}
+          activeId={draft.id}
+          selectedProviderId={selectedProviderId}
+          open={settingsOpen}
+          onSelect={provider => setDraft(newDraft(provider))}
+        />
+        <ProviderForm
+          key={draft.version}
+          id={draft.id}
+          initialProvider={draft.provider}
+          autoFocusKey={autoFocusKey}
+          open={settingsOpen}
+          initialChatBinding={initialChatBinding}
+          onSaved={() => dialogRef.current?.close('saved')}
+        />
+      </div>
+
+      <div role="tabpanel" hidden={tab !== 'worker'} className={tab === 'worker' ? 'mc-settings-body overflow-y-auto' : 'hidden'}>
+        <WorkerSettings />
       </div>
     </dialog>
   );

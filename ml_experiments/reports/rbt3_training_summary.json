@@ -1,0 +1,687 @@
+{
+  "schema": "memorychat.rbt3_training_summary.v1",
+  "generated_at_utc": "2026-12-08T08:25:06.639969+00:00",
+  "task": "Fine-tune local RBT3 as a three-class memory gate with pure PyTorch CPU",
+  "base_model": {
+    "directory": "E:\\Projects\\02_AI_Apps\\MemoryChat\\models\\rbt3",
+    "config_sha256": "e27980144e165b5842a6cebd327d0cbf197e5ea26ebe27a85352d0c02d02f406",
+    "vocab_sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c",
+    "weights_sha256": "3e04f7477f55dffce2a2fbc4d0ba35068415162a9e92e3d5cc74a49781ba4eb0",
+    "loaded_tensor_count": 63,
+    "transferred_tensor_count": 55,
+    "ignored_pretraining_heads": [
+      "cls.predictions.bias",
+      "cls.predictions.decoder.weight",
+      "cls.predictions.transform.LayerNorm.bias",
+      "cls.predictions.transform.LayerNorm.weight",
+      "cls.predictions.transform.dense.bias",
+      "cls.predictions.transform.dense.weight",
+      "cls.seq_relationship.bias",
+      "cls.seq_relationship.weight"
+    ]
+  },
+  "data": {
+    "train_samples": 3840,
+    "dev_samples": 500,
+    "test_samples": 500,
+    "train_label_distribution": {
+      "episodic": 880,
+      "profile": 1240,
+      "skip": 1720
+    },
+    "dev_label_distribution": {
+      "episodic": 120,
+      "profile": 160,
+      "skip": 220
+    },
+    "test_label_distribution": {
+      "episodic": 120,
+      "profile": 160,
+      "skip": 220
+    },
+    "leakage_verification": {
+      "session_overlap_train_dev": 0,
+      "session_overlap_train_test": 0,
+      "session_overlap_dev_test": 0,
+      "text_overlap_train_dev": 0,
+      "text_overlap_train_test": 0,
+      "text_overlap_dev_test": 0
+    }
+  },
+  "hyperparameters": {
+    "epochs": 3,
+    "batch_size": 32,
+    "eval_batch_size": 64,
+    "learning_rate": 3e-05,
+    "max_length": 80,
+    "seed": 42,
+    "optimizer": "AdamW",
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "scheduler": "linear warmup then linear decay",
+    "loss": "class-weighted cross entropy",
+    "input": "raw user text, matching TorchRbt3GateClassifier serving input",
+    "device": "cpu",
+    "torch_threads": 8
+  },
+  "training": {
+    "training_time_seconds": 355.748072,
+    "best_epoch": 3,
+    "selected_threshold_tau": 0.7,
+    "epoch_history": [
+      {
+        "epoch": 1,
+        "train_loss": 0.694835,
+        "dev_macro_f1": 0.8176,
+        "dev_threshold": 0.6,
+        "elapsed_seconds": 115.3309
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.298322,
+        "dev_macro_f1": 0.8946,
+        "dev_threshold": 0.48,
+        "elapsed_seconds": 118.5525
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.192762,
+        "dev_macro_f1": 0.9077,
+        "dev_threshold": 0.7,
+        "elapsed_seconds": 120.5883
+      }
+    ],
+    "threshold_scan_curve": [
+      {
+        "tau": 0.3,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.32,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.34,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.36,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.38,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.4,
+        "macro_precision": 0.8914,
+        "macro_recall": 0.8907,
+        "macro_f1": 0.8888,
+        "binary_memory_precision": 0.9186,
+        "binary_memory_recall": 0.9679,
+        "binary_memory_f1": 0.9426,
+        "skip_interception_rate": 0.8909
+      },
+      {
+        "tau": 0.42,
+        "macro_precision": 0.8941,
+        "macro_recall": 0.8922,
+        "macro_f1": 0.891,
+        "binary_memory_precision": 0.9215,
+        "binary_memory_recall": 0.9643,
+        "binary_memory_f1": 0.9424,
+        "skip_interception_rate": 0.8955
+      },
+      {
+        "tau": 0.44,
+        "macro_precision": 0.8942,
+        "macro_recall": 0.8922,
+        "macro_f1": 0.8912,
+        "binary_memory_precision": 0.9212,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9406,
+        "skip_interception_rate": 0.8955
+      },
+      {
+        "tau": 0.46,
+        "macro_precision": 0.8969,
+        "macro_recall": 0.8938,
+        "macro_f1": 0.8932,
+        "binary_memory_precision": 0.9244,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9422,
+        "skip_interception_rate": 0.9
+      },
+      {
+        "tau": 0.48,
+        "macro_precision": 0.8997,
+        "macro_recall": 0.8953,
+        "macro_f1": 0.8953,
+        "binary_memory_precision": 0.9276,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9439,
+        "skip_interception_rate": 0.9045
+      },
+      {
+        "tau": 0.5,
+        "macro_precision": 0.9014,
+        "macro_recall": 0.8968,
+        "macro_f1": 0.897,
+        "binary_memory_precision": 0.9308,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9455,
+        "skip_interception_rate": 0.9091
+      },
+      {
+        "tau": 0.52,
+        "macro_precision": 0.9014,
+        "macro_recall": 0.8968,
+        "macro_f1": 0.897,
+        "binary_memory_precision": 0.9308,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9455,
+        "skip_interception_rate": 0.9091
+      },
+      {
+        "tau": 0.54,
+        "macro_precision": 0.9014,
+        "macro_recall": 0.8968,
+        "macro_f1": 0.897,
+        "binary_memory_precision": 0.9308,
+        "binary_memory_recall": 0.9607,
+        "binary_memory_f1": 0.9455,
+        "skip_interception_rate": 0.9091
+      },
+      {
+        "tau": 0.56,
+        "macro_precision": 0.9044,
+        "macro_recall": 0.8983,
+        "macro_f1": 0.8993,
+        "binary_memory_precision": 0.9338,
+        "binary_memory_recall": 0.9571,
+        "binary_memory_f1": 0.9453,
+        "skip_interception_rate": 0.9136
+      },
+      {
+        "tau": 0.58,
+        "macro_precision": 0.9055,
+        "macro_recall": 0.897,
+        "macro_f1": 0.8989,
+        "binary_memory_precision": 0.9368,
+        "binary_memory_recall": 0.9536,
+        "binary_memory_f1": 0.9451,
+        "skip_interception_rate": 0.9182
+      },
+      {
+        "tau": 0.6,
+        "macro_precision": 0.9055,
+        "macro_recall": 0.897,
+        "macro_f1": 0.8989,
+        "binary_memory_precision": 0.9368,
+        "binary_memory_recall": 0.9536,
+        "binary_memory_f1": 0.9451,
+        "skip_interception_rate": 0.9182
+      },
+      {
+        "tau": 0.62,
+        "macro_precision": 0.9055,
+        "macro_recall": 0.897,
+        "macro_f1": 0.8989,
+        "binary_memory_precision": 0.9368,
+        "binary_memory_recall": 0.9536,
+        "binary_memory_f1": 0.9451,
+        "skip_interception_rate": 0.9182
+      },
+      {
+        "tau": 0.64,
+        "macro_precision": 0.9055,
+        "macro_recall": 0.897,
+        "macro_f1": 0.8989,
+        "binary_memory_precision": 0.9368,
+        "binary_memory_recall": 0.9536,
+        "binary_memory_f1": 0.9451,
+        "skip_interception_rate": 0.9182
+      },
+      {
+        "tau": 0.66,
+        "macro_precision": 0.9117,
+        "macro_recall": 0.9001,
+        "macro_f1": 0.9033,
+        "binary_memory_precision": 0.9433,
+        "binary_memory_recall": 0.95,
+        "binary_memory_f1": 0.9466,
+        "skip_interception_rate": 0.9273
+      },
+      {
+        "tau": 0.68,
+        "macro_precision": 0.9149,
+        "macro_recall": 0.9003,
+        "macro_f1": 0.9046,
+        "binary_memory_precision": 0.9498,
+        "binary_memory_recall": 0.9464,
+        "binary_memory_f1": 0.9481,
+        "skip_interception_rate": 0.9364
+      },
+      {
+        "tau": 0.7,
+        "macro_precision": 0.9201,
+        "macro_recall": 0.9021,
+        "macro_f1": 0.9077,
+        "binary_memory_precision": 0.96,
+        "binary_memory_recall": 0.9429,
+        "binary_memory_f1": 0.9514,
+        "skip_interception_rate": 0.95
+      }
+    ],
+    "dev_metrics_at_best_tau": {
+      "accuracy": 0.918,
+      "macro_precision": 0.9201,
+      "macro_recall": 0.9021,
+      "macro_f1": 0.9077,
+      "weighted_f1": 0.9162,
+      "binary_gate": {
+        "memory_precision": 0.96,
+        "memory_recall": 0.9429,
+        "memory_f1": 0.9514,
+        "invalid_chitchat_interception_rate": 0.95
+      },
+      "per_class": {
+        "skip": {
+          "precision": 0.9289,
+          "recall": 0.95,
+          "f1": 0.9393,
+          "support": 220
+        },
+        "profile": {
+          "precision": 0.892,
+          "recall": 0.9812,
+          "f1": 0.9345,
+          "support": 160
+        },
+        "episodic": {
+          "precision": 0.9394,
+          "recall": 0.775,
+          "f1": 0.8493,
+          "support": 120
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "skip",
+          "profile",
+          "episodic"
+        ],
+        "matrix": [
+          [
+            209,
+            6,
+            5
+          ],
+          [
+            2,
+            157,
+            1
+          ],
+          [
+            14,
+            13,
+            93
+          ]
+        ]
+      }
+    }
+  },
+  "evaluation_protocol": {
+    "test_rows": 500,
+    "hard_negative_clue_support": 115,
+    "hard_negative_definition": "label=skip AND (source=ai_assistant_hard_neg OR cue regex match from eval_pipeline.py)",
+    "hard_negative_cue_regex": "(他|她|他们|别人|很多人|有些人|网友|新闻|室友|同事|朋友|帮我|请问|怎么|为什么|吗|呢)",
+    "latency": "single-text CPU calls after 10 warmups over all 500 test rows",
+    "rule_threshold": null,
+    "lr_threshold": 0.44,
+    "rbt3_threshold": 0.7
+  },
+  "same_protocol_comparison": {
+    "test_samples": 500,
+    "hard_negative_clue_count": 115,
+    "models": [
+      {
+        "model": "rule_keyword",
+        "test_macro_f1": 0.8668,
+        "test_accuracy": 0.858,
+        "hard_negative_interception_rate": 0.704348,
+        "hard_negative_intercepted_as_skip": 81,
+        "hard_negative_support": 115,
+        "single_turn_p50_ms": 0.0008,
+        "single_turn_p95_ms": 0.0013
+      },
+      {
+        "model": "memory_gate_lr",
+        "test_macro_f1": 0.9576,
+        "test_accuracy": 0.962,
+        "hard_negative_interception_rate": 0.982609,
+        "hard_negative_intercepted_as_skip": 113,
+        "hard_negative_support": 115,
+        "single_turn_p50_ms": 2.8549,
+        "single_turn_p95_ms": 3.84689
+      },
+      {
+        "model": "fine_tuned_rbt3",
+        "test_macro_f1": 0.9315,
+        "test_accuracy": 0.934,
+        "hard_negative_interception_rate": 0.913043,
+        "hard_negative_intercepted_as_skip": 105,
+        "hard_negative_support": 115,
+        "single_turn_p50_ms": 8.56435,
+        "single_turn_p95_ms": 14.91553
+      }
+    ]
+  },
+  "models": {
+    "rule_keyword": {
+      "full_test": {
+        "accuracy": 0.858,
+        "macro_precision": 0.8758,
+        "macro_recall": 0.8764,
+        "macro_f1": 0.8668,
+        "weighted_f1": 0.8586,
+        "binary_gate": {
+          "memory_precision": 0.8318,
+          "memory_recall": 0.9714,
+          "memory_f1": 0.8962,
+          "invalid_chitchat_interception_rate": 0.75
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9538,
+            "recall": 0.75,
+            "f1": 0.8397,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.7333,
+            "recall": 0.9625,
+            "f1": 0.8324,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.9402,
+            "recall": 0.9167,
+            "f1": 0.9283,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              165,
+              52,
+              3
+            ],
+            [
+              2,
+              154,
+              4
+            ],
+            [
+              6,
+              4,
+              110
+            ]
+          ]
+        },
+        "num_samples": 500
+      },
+      "hard_negative_clue_subset": {
+        "definition": "test label=skip AND (source=ai_assistant_hard_neg OR cue regex match)",
+        "support": 115,
+        "intercepted_as_skip": 81,
+        "interception_rate": 0.704348,
+        "misclassified_as": {
+          "episodic": 3,
+          "profile": 31
+        }
+      },
+      "single_turn_latency_ms": {
+        "status": "measured",
+        "samples": 500,
+        "mean": 0.000869,
+        "p50": 0.0008,
+        "p95": 0.0013
+      }
+    },
+    "memory_gate_lr": {
+      "full_test": {
+        "accuracy": 0.962,
+        "macro_precision": 0.961,
+        "macro_recall": 0.9556,
+        "macro_f1": 0.9576,
+        "weighted_f1": 0.962,
+        "binary_gate": {
+          "memory_precision": 0.9823,
+          "memory_recall": 0.9893,
+          "memory_f1": 0.9858,
+          "invalid_chitchat_interception_rate": 0.9773
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9862,
+            "recall": 0.9773,
+            "f1": 0.9817,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.9235,
+            "recall": 0.9812,
+            "f1": 0.9515,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.9732,
+            "recall": 0.9083,
+            "f1": 0.9397,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              215,
+              3,
+              2
+            ],
+            [
+              2,
+              157,
+              1
+            ],
+            [
+              1,
+              10,
+              109
+            ]
+          ]
+        },
+        "num_samples": 500
+      },
+      "hard_negative_clue_subset": {
+        "definition": "test label=skip AND (source=ai_assistant_hard_neg OR cue regex match)",
+        "support": 115,
+        "intercepted_as_skip": 113,
+        "interception_rate": 0.982609,
+        "misclassified_as": {
+          "episodic": 1,
+          "profile": 1
+        }
+      },
+      "single_turn_latency_ms": {
+        "status": "measured",
+        "samples": 500,
+        "mean": 2.745719,
+        "p50": 2.8549,
+        "p95": 3.84689
+      }
+    },
+    "fine_tuned_rbt3": {
+      "full_test": {
+        "accuracy": 0.934,
+        "macro_precision": 0.9309,
+        "macro_recall": 0.9327,
+        "macro_f1": 0.9315,
+        "weighted_f1": 0.934,
+        "binary_gate": {
+          "memory_precision": 0.9443,
+          "memory_recall": 0.9679,
+          "memory_f1": 0.9559,
+          "invalid_chitchat_interception_rate": 0.9273
+        },
+        "per_class": {
+          "skip": {
+            "precision": 0.9577,
+            "recall": 0.9273,
+            "f1": 0.9423,
+            "support": 220
+          },
+          "profile": {
+            "precision": 0.9112,
+            "recall": 0.9625,
+            "f1": 0.9362,
+            "support": 160
+          },
+          "episodic": {
+            "precision": 0.9237,
+            "recall": 0.9083,
+            "f1": 0.916,
+            "support": 120
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "skip",
+            "profile",
+            "episodic"
+          ],
+          "matrix": [
+            [
+              204,
+              8,
+              8
+            ],
+            [
+              5,
+              154,
+              1
+            ],
+            [
+              4,
+              7,
+              109
+            ]
+          ]
+        },
+        "num_samples": 500
+      },
+      "hard_negative_clue_subset": {
+        "definition": "test label=skip AND (source=ai_assistant_hard_neg OR cue regex match)",
+        "support": 115,
+        "intercepted_as_skip": 105,
+        "interception_rate": 0.913043,
+        "misclassified_as": {
+          "episodic": 6,
+          "profile": 4
+        }
+      },
+      "single_turn_latency_ms": {
+        "status": "measured",
+        "samples": 500,
+        "mean": 9.230716,
+        "p50": 8.56435,
+        "p95": 14.91553
+      }
+    }
+  },
+  "artifact": {
+    "checkpoint": "E:\\Projects\\02_AI_Apps\\MemoryChat\\backend\\data\\memory_gate_rbt3\\memory_gate_rbt3.pt",
+    "config": "E:\\Projects\\02_AI_Apps\\MemoryChat\\backend\\data\\memory_gate_rbt3\\config.json",
+    "vocab": "E:\\Projects\\02_AI_Apps\\MemoryChat\\backend\\data\\memory_gate_rbt3\\vocab.txt",
+    "vocab_size": 21130,
+    "padded_embedding_rows": 2,
+    "checkpoint_size_bytes": 153941871,
+    "checkpoint_sha256": "5263b6c39494e320c5fcaf8a0568cefd664d1a1ac09fa48d66f4ab1f4817e490",
+    "config_sha256": "952d00aa53a545ab95aba5cf0fd211cc36b8c879e190a050f3251851996bedf4",
+    "vocab_sha256": "99c69cd279d160a6f06a9f76abe18c8a177f2937b369595cc73c44e31c20a410",
+    "weights_only_load_verified": true
+  },
+  "backend_verification": {
+    "torch_classifier_loaded": true,
+    "direct_smoke": {
+      "label": "profile",
+      "confidence": 0.9763,
+      "probs": {
+        "skip": 0.0032,
+        "profile": 0.9763,
+        "episodic": 0.0205
+      }
+    },
+    "gate_service_health": {
+      "available": true,
+      "active_backend": "rbt3",
+      "available_backends": [
+        "lr",
+        "rbt3"
+      ]
+    },
+    "gate_service_smoke": {
+      "model_name": "memory-gate-rbt3",
+      "label": "profile",
+      "confidence": 0.9763,
+      "used_context": false
+    },
+    "files": [
+      "config.json",
+      "memory_gate_rbt3.pt",
+      "vocab.txt"
+    ],
+    "lr_reference_threshold": 0.44
+  }
+}

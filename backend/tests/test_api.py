@@ -17,7 +17,10 @@ def _mock_transport() -> httpx.MockTransport:
                 "data: [DONE]\n\n"
             )
             return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
-        return httpx.Response(500, json={"error": "use fallback extractor"})
+        prompt = body["messages"][-1]["content"]
+        extract = ({"action": "ADD", "layer": "profile", "category": "identity", "content": "喜欢用FastAPI写Python后端"}
+                   if "用户原话：我是计算机专业学生" in prompt else {"action": "NONE"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(extract)}}]})
 
     return httpx.MockTransport(handler)
 
@@ -58,6 +61,7 @@ def test_end_to_end_provider_setup_chat_recall_toggle_and_undo(tmp_path: Path):
     # 1. Test connection & save custom provider
     conn = client.post("/api/providers/test", json={"base_url": "https://api.deepseek.com/v1", "api_key": "sk-1"}).json()
     assert conn["ok"] is True
+    assert conn["probe_scope"] == "models" and conn["tool_support"] == "unverified"
 
     client.post(
         "/api/providers",
@@ -84,6 +88,7 @@ def test_end_to_end_provider_setup_chat_recall_toggle_and_undo(tmp_path: Path):
     ev1 = _parse_sse(r1.text)
     mem_event = next(data for name, data in ev1 if name == "memory_updated")
     mem_id = mem_event["memory"]["id"]
+    assert [name for name, _ in ev1].index("done") < [name for name, _ in ev1].index("memory_updated")
 
     # 2. Cross-conversation recall
     conv2 = client.post("/api/conversations", json={"title": "会话2"}).json()
@@ -98,6 +103,8 @@ def test_end_to_end_provider_setup_chat_recall_toggle_and_undo(tmp_path: Path):
     )
     ctx_event = next(data for name, data in _parse_sse(r2.text) if name == "memory_context")
     assert any(item["id"] == mem_id for item in ctx_event["items"])
+    rows = client.get(f"/api/conversations/{conv2['id']}/messages").json()
+    assert rows[-1]["memory_refs"] == ctx_event["items"]
 
     # 3. Disable in drawer -> excluded from recall
     client.patch(f"/api/memories/{mem_id}", json={"is_enabled": False})

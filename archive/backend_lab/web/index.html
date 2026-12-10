@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>记忆实验室 · 本地工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4" stroke="currentColor" stroke-width="1.6"/></svg></span><strong>记忆实验室</strong><span class="edition">本地工作台</span></div>
+    <button type="button" class="button settings" id="open-model"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>模型与密钥</span><span class="settings-status" id="settings-status" hidden></span></button>
+  </header>
+  <div class="mobile-nav" aria-label="工作台视图">
+    <button type="button" data-view="navigation" aria-controls="navigation" aria-pressed="false">空间与会话</button>
+    <button type="button" data-view="chat" aria-controls="chat" aria-pressed="true">对话</button>
+    <button type="button" data-view="memory" aria-controls="memory" aria-pressed="false">空间记忆</button>
+  </div>
+  <div class="workspace" id="workspace" data-view="chat">
+    <aside class="navigation" id="navigation" aria-label="空间与会话">
+      <div class="nav-body">
+        <section aria-labelledby="spaces-heading"><div class="section-line"><h2 id="spaces-heading">空间</h2><button type="button" class="icon-button" id="new-space" aria-label="新建空间" title="新建空间">+</button></div><div class="nav-list" id="spaces"></div></section>
+        <section class="conversation-section" aria-labelledby="conversations-heading"><div class="section-line"><h2 id="conversations-heading">会话</h2><button type="button" class="icon-button" id="new-conversation" aria-label="新建会话" title="新建会话">+</button></div><div class="nav-list" id="conversations"></div></section>
+      </div>
+      <div class="nav-footer"><span class="status-dot" aria-hidden="true"></span><span id="model-status">正在连接工作台…</span></div>
+    </aside>
+    <main class="chat" id="chat">
+      <div class="chat-header"><div><p class="eyebrow" id="space-label">对话</p><h1 id="chat-title">工作台</h1></div><div class="actions chat-actions"><button type="button" class="button" id="rename-conversation" hidden>重命名</button><button type="button" class="button danger" id="delete-conversation" hidden>删除会话</button><button type="button" class="button" id="refresh" title="重新读取当前空间和会话">刷新</button></div></div>
+      <div class="timeline" id="timeline" tabindex="0" aria-label="对话记录"></div>
+      <div class="composer-zone">
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="chat-input">消息内容</label>
+          <textarea id="chat-input" rows="2" placeholder="输入消息…" required></textarea>
+          <div class="composer-actions"><label class="toggle"><input type="checkbox" id="memory-allowed" checked aria-describedby="memory-mode"><span class="switch" aria-hidden="true"></span><span>本轮记忆</span></label><button class="button primary" id="send" type="submit" disabled>发送 <span aria-hidden="true">↑</span></button></div>
+        </form>
+        <form class="key-setup" id="model-lock" aria-labelledby="quick-key-label" hidden>
+          <label for="quick-key" id="quick-key-label">DeepSeek API Key</label>
+          <div class="key-setup-row">
+            <input id="quick-key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" maxlength="4096" required placeholder="在这里粘贴你的 API Key" aria-describedby="quick-key-help quick-key-error">
+            <button class="button primary" id="save-quick-key" type="submit">保存 Key</button>
+          </div>
+          <p class="field-help" id="quick-key-help">只保存在本次运行的内存中。保存不会联系 DeepSeek，发送消息才会。</p>
+          <p class="field-help danger" id="quick-key-error" role="alert"></p>
+        </form>
+        <p class="composer-help field-help danger" id="chat-error" role="status"></p>
+        <p class="composer-help" id="memory-mode">允许本轮使用空间记忆并生成记忆记录。</p>
+        <p class="composer-help cloud-notice" id="cloud-notice" hidden></p>
+      </div>
+    </main>
+    <aside class="inspector" id="memory" aria-label="空间记忆">
+      <div class="inspector-header"><p class="eyebrow">当前空间</p><h2>空间记忆</h2></div>
+      <div class="tabs" id="memory-tabs" role="tablist" aria-label="记忆分类">
+        <button type="button" role="tab" id="tab-context" aria-controls="inspector-body" aria-selected="true" data-tab="context">上下文</button>
+        <button type="button" role="tab" id="tab-episodes" aria-controls="inspector-body" aria-selected="false" tabindex="-1" data-tab="episodes">经历</button>
+        <button type="button" role="tab" id="tab-notebook" aria-controls="inspector-body" aria-selected="false" tabindex="-1" data-tab="notebook">笔记</button>
+        <button type="button" role="tab" id="tab-documents" aria-controls="inspector-body" aria-selected="false" tabindex="-1" data-tab="documents">文档</button>
+      </div>
+      <div class="inspector-body" id="inspector-body" role="tabpanel" tabindex="0" aria-labelledby="tab-context"></div>
+    </aside>
+  </div>
+  <div class="notice" id="notice" aria-live="polite" aria-atomic="true"></div>
+  <dialog id="create-dialog" aria-labelledby="create-title">
+    <form id="create-form" class="dialog-form">
+      <header><h2 id="create-title"></h2><button class="icon-button" type="button" data-close="create-dialog" aria-label="关闭">×</button></header>
+      <label for="create-name" id="create-label">名称</label><input id="create-name" maxlength="120" autocomplete="off">
+      <p class="field-help" id="create-error" role="status"></p>
+      <footer><button type="button" class="button" data-close="create-dialog">取消</button><button class="button primary" type="submit">创建</button></footer>
+    </form>
+  </dialog>
+  <dialog id="model-dialog" aria-labelledby="model-title">
+    <form id="model-form" class="dialog-form">
+      <header><h2 id="model-title">模型设置</h2><button class="icon-button" type="button" data-close="model-dialog" aria-label="关闭">×</button></header>
+      <p class="field-help">此设置只用于记忆实验室，不读取主应用的服务或密钥。</p>
+      <label for="model-provider">服务</label>
+      <select id="model-provider"><option value="deepseek">DeepSeek 官方预设</option><option value="local">本机自选</option></select>
+      <p class="field-help" id="model-reasoning" hidden>官方预设使用高思考档位。</p>
+      <label for="model-url">服务地址</label><input id="model-url" type="url" placeholder="http://127.0.0.1:11434/v1" required autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="model-name">模型名称</label><input id="model-name" list="model-options" required autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="model-options"></datalist>
+      <div class="cloud-settings" id="cloud-settings" hidden>
+        <label for="model-key">DeepSeek API Key</label>
+        <input id="model-key" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="model-key-help">
+        <p class="field-help" id="model-key-help"></p>
+        <p class="field-help" id="model-cloud-help">发送聊天时，本轮问题、符合条件的近期对话和命中资料会发送给 DeepSeek；仅保存设置不会联网。</p>
+        <label class="organizer-choice"><input type="checkbox" id="allow-remote-organizer" aria-describedby="organizer-help"><span>允许 DeepSeek 在后台整理记忆</span></label>
+        <p class="field-help" id="organizer-help">默认关闭。开启并保存后，后台整理才会把获准的新轮次和需要的已审笔记片段发给 DeepSeek；不会批量整理既有旧轮。此勾选刷新保留，服务重启后复位。</p>
+      </div>
+      <p class="field-help" id="model-result" role="status"></p>
+      <footer><button type="button" class="button" id="discover-models">查询模型</button><button class="button primary" type="submit">保存设置</button></footer>
+    </form>
+  </dialog>
+</body>
+</html>

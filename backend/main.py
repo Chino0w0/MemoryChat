@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from agent.runner import AgentRunner  # noqa: E402
 from agent.skills import SkillLoader  # noqa: E402
 from agent.tools import build_default_tool_registry  # noqa: E402
+from db.attachments_store import AttachmentStore  # noqa: E402
 from db.repository import PrivacySchemaError, Repository  # noqa: E402
 from jobs.organizer_queue import OrganizerQueue  # noqa: E402
 from llm.provider import MultiProviderClient  # noqa: E402
@@ -76,6 +77,7 @@ def create_app(
     repo_root = BACKEND_ROOT.parent
     repo = Repository(db_path or os.getenv("MEMORYCHAT_DB_PATH") or (BACKEND_ROOT / "data" / "memorychat.db"))
     repo.init_db()
+    attachment_store = AttachmentStore(repo.db_path.parent / "attachments")
 
     gate_weights = _resolve_gate_weights(gate_model_path)
     # 正式应用只用实际可推理的已训练模型；没有权重时不靠几句样例临时训练。
@@ -119,6 +121,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        try:
+            attachment_store.cleanup_orphans()
+        except Exception:
+            # Attachment cleanup is maintenance only and must never block startup.
+            pass
         organizer_queue.start()
         try:
             yield
@@ -164,6 +171,7 @@ def create_app(
             context_builder=context_builder,
             turn_organizer=turn_organizer,
             organizer_queue=organizer_queue,
+            attachment_store=attachment_store,
         )
     )
     return app

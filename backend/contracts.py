@@ -261,6 +261,36 @@ class DocumentChunkRecord(_SpaceRecordMixin):
 
 
 @dataclass(slots=True)
+class AttachmentRecord(ContractRecordMixin):
+    """Public metadata for a locally persisted image attachment."""
+
+    id: str
+    conversation_id: str
+    message_id: str
+    filename: str
+    mime_type: str
+    size_bytes: int
+    width: int = 0
+    height: int = 0
+    rel_path: str = ""
+    created_at: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "conversation_id": self.conversation_id,
+            "message_id": self.message_id,
+            "filename": self.filename,
+            "mime_type": self.mime_type,
+            "size_bytes": self.size_bytes,
+            "width": self.width,
+            "height": self.height,
+            "url": f"/api/attachments/{self.id}",
+            "created_at": self.created_at,
+        }
+
+
+@dataclass(slots=True)
 class MessageRecord(ContractRecordMixin):
     id: str
     conversation_id: str
@@ -275,6 +305,7 @@ class MessageRecord(ContractRecordMixin):
     turn_id: str | None = None
     delivery_status: Literal["complete", "failed", "cancelled", "pending"] = "complete"
     postprocess_errors: dict[str, str] = field(default_factory=dict)
+    attachments: list[AttachmentRecord] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -291,6 +322,7 @@ class MessageRecord(ContractRecordMixin):
             "delivery_status": self.delivery_status,
             "postprocess_errors": dict(self.postprocess_errors),
             "created_at": self.created_at,
+            "attachments": [a.to_dict() if hasattr(a, "to_dict") else a for a in self.attachments],
         }
 
 

@@ -238,14 +238,21 @@ class ContextBuilder:
 
         space = self.repo.get_space(space_id) if space_id and memory_enabled else None
         notes: list[NoteSectionRecord] = []
+        excluded_notes: list[NoteSectionRecord] = []
         if space is not None:
             all_active, prepared_pinned, cache_hit = self._get_active_notes(space_id, space.note_revision)
             ctx.note_cache_hit = cache_hit
             notes = [note for note in all_active if note.id not in excluded_note_ids]
+            excluded_notes = [note for note in all_active if note.id in excluded_note_ids]
             for note in notes:
                 if note.is_pinned:
                     title, safe_content, ref = prepared_pinned[note.id]
                     budget.add('user_notebook', title, safe_content, dict(ref))
+            if excluded_notes:
+                budget.add_static(
+                    '维度隔离约束：当前性格仅获授权读取上方 user_notebook 中开放的个人维度，未出现在其中的个人背景属于未授权范围；'
+                    '若用户问及未开放维度的信息，请如实说明当前未读到或未获授权，切勿猜测。'
+                )
             summary = self.repo.get_trusted_summary(conversation_id)
             if summary and summary.trusted and summary.conversation_id == conversation_id and summary.summary_text.strip():
                 text = _safe_text(summary.summary_text.strip())
@@ -275,10 +282,18 @@ class ContextBuilder:
                     history_turn_ids.add(msg.turn_id)
 
         if space is not None and budget.remaining >= 240 and top_k > 0 and query.strip():
-            episode_conversation = None if space.allow_cross_session_recall else conversation_id
+            # When the active persona explicitly hides notebook dimensions, block cross-session
+            # episode recall so other personas' conversations cannot leak hidden dimensions.
+            episode_conversation = (
+                conversation_id
+                if excluded_notes or not space.allow_cross_session_recall
+                else None
+            )
+            excluded_episode_ids = {note.source_episode_id for note in excluded_notes if note.source_episode_id}
             self._recall(
                 budget, space_id, episode_conversation, notes, query, top_k,
                 skip_conversation_turns=(conversation_id, history_turn_ids) if history_turn_ids else None,
+                excluded_episode_ids=excluded_episode_ids,
             )
         ctx.system_prompt = ''.join(budget.parts)
         ctx.dynamic_context = ''.join(budget.dynamic_parts).strip()
@@ -295,11 +310,13 @@ class ContextBuilder:
 
     def _recall(self, budget: _PromptBudget, space_id: str, episode_conversation: str | None,
                 notes: list[NoteSectionRecord], query: str, top_k: int, *,
-                skip_conversation_turns: tuple[str, set[str]] | None = None) -> None:
+                skip_conversation_turns: tuple[str, set[str]] | None = None,
+                excluded_episode_ids: set[str] | frozenset[str] = frozenset()) -> None:
         unpinned = {note.id: note for note in notes if not note.is_pinned}
         skip_conv_id, skip_turns = skip_conversation_turns or ('', set())
         episodes = {episode.id: episode for episode in self.repo.list_episodes(space_id, episode_conversation)
                     if episode.space_id == space_id and not episode.retracted and episode.content.strip()
+                    and episode.id not in excluded_episode_ids
                     and (episode_conversation is None or episode.conversation_id == episode_conversation)
                     and not (skip_turns and episode.conversation_id == skip_conv_id and episode.turn_id in skip_turns)}
         docs = {doc.id: doc for doc in self.repo.list_documents(space_id) if doc.space_id == space_id and doc.is_enabled}

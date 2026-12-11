@@ -63,13 +63,13 @@ export function MessageList({ setupButton, setupHint, readOnly }: { setupButton?
               <div key={message.clientKey || message.id} className="flex flex-col items-end gap-1.5">
                 {attachments.length > 0 && (
                   attachments.length === 1 ? (
-                    <button type="button" aria-label={`预览图片 ${attachments[0].filename}`} onClick={() => openImages(lightboxImages, 0)} className="block max-w-[280px] max-h-[280px] overflow-hidden rounded-2xl border cursor-zoom-in transition-opacity hover:opacity-95" style={{ borderColor: 'var(--mc-border)' }}>
+                    <button type="button" aria-label={`预览图片 ${attachments[0].filename}`} title={attachments[0].filename} onClick={() => openImages(lightboxImages, 0)} className="block max-w-[280px] max-h-[280px] overflow-hidden rounded-2xl border cursor-zoom-in transition-opacity hover:opacity-95" style={{ borderColor: 'var(--mc-border)' }}>
                       <img src={attachments[0].url} alt={attachments[0].filename} className="max-w-[280px] max-h-[280px] rounded-2xl object-cover block" loading="lazy" decoding="async" />
                     </button>
                   ) : (
                     <div className="grid grid-cols-2 gap-1.5 max-w-[300px]">
                       {attachments.slice(0, 4).map((attachment, index) => (
-                        <button type="button" key={attachment.id} aria-label={`预览图片 ${attachment.filename}`} onClick={() => openImages(lightboxImages, index)} className="block overflow-hidden rounded-xl border cursor-zoom-in transition-opacity hover:opacity-95" style={{ borderColor: 'var(--mc-border)' }}>
+                        <button type="button" key={attachment.id} aria-label={`预览图片 ${attachment.filename}`} title={attachment.filename} onClick={() => openImages(lightboxImages, index)} className="block overflow-hidden rounded-xl border cursor-zoom-in transition-opacity hover:opacity-95" style={{ borderColor: 'var(--mc-border)' }}>
                           <img src={attachment.url} alt={attachment.filename} className="h-32 w-full rounded-xl object-cover block" loading="lazy" decoding="async" />
                         </button>
                       ))}

@@ -43,6 +43,7 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
   const [query, setQuery] = useState('');
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const [confirmDeleteConvId, setConfirmDeleteConvId] = useState<string | null>(null);
   const [deletingPersonaId, setDeletingPersonaId] = useState<string | null>(null);
 
   const {
@@ -72,6 +73,7 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
   })).filter((g) => g.items.length > 0);
 
   const startRename = (conv: Conversation) => {
+    setConfirmDeleteConvId(null);
     setEditingConvId(conv.id);
     setEditingTitle(conv.title);
   };
@@ -85,6 +87,7 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
 
   const renderConversation = (conv: Conversation) => {
     const isEditing = editingConvId === conv.id;
+    const isConfirmingDelete = confirmDeleteConvId === conv.id;
     const isActive = conv.id === activeConvId;
 
     return (
@@ -125,7 +128,7 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
           </div>
         ) : (
           <>
-            <button type="button" aria-current={isActive ? 'page' : undefined} onClick={() => void selectConversation(conv)}
+            <button type="button" aria-current={isActive ? 'page' : undefined} onClick={() => { setConfirmDeleteConvId(null); void selectConversation(conv); }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 startRename(conv);
@@ -135,32 +138,62 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
             >
               {conv.title}
             </button>
-            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
-              <button
-                type="button"
-                aria-label={`重命名会话 ${conv.title}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  startRename(conv);
-                }}
-                className="w-6 h-6 rounded flex items-center justify-center cursor-pointer hover:opacity-80"
-                style={{ color: 'var(--mc-fg-muted)' }}
+            {isConfirmingDelete ? (
+              <div
+                className="flex items-center gap-1 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => { if (e.key === 'Escape') setConfirmDeleteConvId(null); }}
               >
-                <Pencil size={12} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={`删除会话 ${conv.title}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void removeConversation(conv.id);
-                }}
-                className="w-6 h-6 rounded flex items-center justify-center cursor-pointer hover:opacity-80"
-                style={{ color: 'var(--mc-fg-muted)' }}
-              >
-                <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-label={`确认删除会话 ${conv.title}`}
+                  onClick={() => {
+                    setConfirmDeleteConvId(null);
+                    void removeConversation(conv.id);
+                  }}
+                  className="px-1.5 py-0.5 rounded text-[11px] font-medium cursor-pointer"
+                  style={{ background: 'var(--mc-primary)', color: 'var(--mc-primary-fg)' }}
+                >
+                  确认
+                </button>
+                <button
+                  type="button"
+                  aria-label="取消删除会话"
+                  onClick={() => setConfirmDeleteConvId(null)}
+                  className="px-1.5 py-0.5 rounded border text-[11px] cursor-pointer"
+                  style={{ borderColor: 'var(--mc-border)', color: 'var(--mc-fg-muted)' }}
+                >
+                  取消
+                </button>
+              </div>
+            ) : (
+              <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+                <button
+                  type="button"
+                  aria-label={`重命名会话 ${conv.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startRename(conv);
+                  }}
+                  className="w-6 h-6 rounded flex items-center justify-center cursor-pointer hover:opacity-80"
+                  style={{ color: 'var(--mc-fg-muted)' }}
+                >
+                  <Pencil size={12} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`删除会话 ${conv.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmDeleteConvId(conv.id);
+                  }}
+                  className="w-6 h-6 rounded flex items-center justify-center cursor-pointer hover:opacity-80"
+                  style={{ color: 'var(--mc-fg-muted)' }}
+                >
+                  <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -217,11 +250,11 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
                   <button type="button" aria-label={persona.name} aria-pressed={active} onClick={() => void selectPersona(persona.id)} className="w-full min-w-0 space-y-0.5 p-1.5 text-left cursor-pointer">
                     <span className="flex items-center justify-between gap-1.5">
                       <span className="truncate text-xs font-semibold">{persona.name}</span>
-                      <span className={`shrink-0 text-[10px] transition-opacity ${!persona.isBuiltin ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''}`} style={{ color: 'var(--mc-fg-muted)' }}>读 {visible} 个维度</span>
+                      <span className={`shrink-0 text-[10px] transition-opacity ${!persona.isBuiltin ? 'group-hover:opacity-0 group-has-[:focus-visible]:opacity-0' : ''}`} style={{ color: 'var(--mc-fg-muted)' }}>读 {visible} 个维度</span>
                     </span>
                     <span className="block truncate text-[11px]" style={{ color: 'var(--mc-fg-muted)' }}>{persona.tagline}</span>
                   </button>
-                  {!persona.isBuiltin && <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md px-0.5"
+                  {!persona.isBuiltin && <div className="opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md px-0.5"
                     style={{ background: active ? 'var(--mc-surface)' : 'var(--mc-sidebar)' }}>
                     <button type="button" aria-label={`编辑性格 ${persona.name}`} title="编辑性格" onClick={() => setPersonaModalOpen(true, persona.id)} className="p-1 rounded hover:opacity-80 cursor-pointer" style={{ color: 'var(--mc-fg-muted)' }}><Pencil size={12} aria-hidden="true" /></button>
                     <button type="button" aria-label={`删除性格 ${persona.name}`} title="删除性格" onClick={() => void removePersona(persona.id)} disabled={deletingPersonaId !== null} className="p-1 rounded hover:opacity-80 cursor-pointer disabled:opacity-45" style={{ color: 'var(--mc-fg-muted)' }}><Trash2 size={12} aria-hidden="true" /></button>

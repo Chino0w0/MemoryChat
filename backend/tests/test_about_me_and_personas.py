@@ -348,3 +348,41 @@ def test_auto_mode_kv_cache_prefix_stability_and_no_legacy_pollution(setup):
     # Stored SQLite history must remain raw user text without <turn_recall> wrapper.
     stored_users = [m.content for m in repo.list_messages(conv_b) if m.role == "user"]
     assert stored_users == ["SQLite WAL 锁怎么排查？", "Tailwind 断点布局怎么调？"]
+
+
+def test_excluded_notes_block_cross_session_episodes_and_source_episodes(setup):
+    client, repo, proposals, requests = setup
+    conv_other = start_chat(client)
+    conv_target = client.post("/api/conversations", json={
+        "title": "Blind", "active_provider_id": "test", "active_model": "chat", "space_id": "coding",
+    }).json()["id"]
+    # Seed a cross-session episode from another persona discussing tech stack, and a note linked to it.
+    repo.add_message(conv_other, "user", "我后端用 Python 和 FastAPI", turn_id="t-tech", memory_allowed=True)
+    repo.add_message(conv_other, "assistant", "已记录技术栈。", turn_id="t-tech", memory_allowed=True)
+    tech_ep = repo.create_episode(conv_other, "t-tech", "技术栈", "用户：我后端用 Python 和 FastAPI", status="verbatim")
+    tech_note = repo.add_note_section("coding", "后端主力 Python + FastAPI", "技术栈", is_pinned=True, source_episode_id=tech_ep.id)
+    life_note = repo.add_note_section("coding", "晚上散步听后摇喝热乌龙茶", "解压方式", is_pinned=True)
+
+    # Also seed a same-conversation episode that is the source of a hidden note.
+    repo.add_message(conv_target, "user", "顺便提一下 FastAPI", turn_id="t-src", memory_allowed=True)
+    repo.add_message(conv_target, "assistant", "收到。", turn_id="t-src", memory_allowed=True)
+    src_ep = repo.create_episode(conv_target, "t-src", "同会话源片段", "同会话源片段 FastAPI", status="verbatim")
+    hidden_same = repo.add_note_section("coding", "额外隐藏技术维度", "额外技术", is_pinned=True, source_episode_id=src_ep.id)
+
+    proposals.append({"action": "none"})
+    frames = events(client.post("/api/chat/stream", json={
+        "conversation_id": conv_target, "provider_id": "test", "model": "chat",
+        "emit_synergy_events": True, "auto_apply_notes": True,
+        "excluded_note_ids": [tech_note.id, hidden_same.id],
+        "content": "我平时写代码用 Python FastAPI 吗？",
+    }))
+    stream_req = next(req for req in reversed(requests) if req.get("stream"))
+    sys_prompt = stream_req["messages"][0]["content"]
+    last_user = stream_req["messages"][-1]["content"]
+    assert life_note.content in sys_prompt
+    assert tech_note.content not in sys_prompt
+    assert "维度隔离约束" in sys_prompt
+    assert "Python" not in last_user and "FastAPI" not in last_user or "<turn_recall>" not in last_user
+    recalled_eps = [r for r in frames["memory_context"]["items"] if r.get("source_kind") == "episode"]
+    assert all(r["id"] not in {tech_ep.id, src_ep.id} for r in recalled_eps)
+    assert all(r.get("conversation_id") == conv_target for r in recalled_eps)

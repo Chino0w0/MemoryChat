@@ -83,7 +83,7 @@ function PersonaEditor({ editing, dismiss }: { editing?: PersonaProfile; dismiss
         </label>
         <fieldset className="space-y-2 text-sm" disabled={busy}>
           <legend className="mb-2 font-medium">允许读取的维度</legend>
-          <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
+          <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
             {noteSections.filter(note => note.status === 'active').map(note => <label key={note.id} className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={!excluded.has(note.id)} onChange={() => setExcluded(current => {
                 const next = new Set(current);

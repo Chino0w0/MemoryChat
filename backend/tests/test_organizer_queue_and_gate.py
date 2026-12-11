@@ -620,3 +620,37 @@ def test_gate_service_explicit_remember_with_mixed_third_person_and_pure_third_p
 
     self_reaction = gate.evaluate('请记住我讨厌别人打断我说话')
     assert self_reaction.bypassed is True and self_reaction.label == 'profile'
+
+
+def test_explicit_mixed_third_person_direct_add_publishes_self_clause_only(setup):
+    repo, caller, organizer, provider = setup
+    conv = repo.create_conversation()
+    text = '请记住我室友阿强迷恋 Java，但我自己平时主写 Python'
+    ep = pair(repo, conv, text, '明白。')
+    caller.on_notes = lambda _: proposal('add', quote='我自己平时主写 Python', content='平时主写 Python')
+    outcome = organizer.organize_turn(ep, provider, 'small', auto_apply_notes=True)
+    assert outcome.note is not None
+    assert 'Python' in outcome.note.content
+    assert '阿强' not in outcome.note.content and 'Java' not in outcome.note.content
+
+
+def test_compressed_multimodal_episode_preserves_image_badge(setup):
+    repo, caller, organizer, provider = setup
+    conv = repo.create_conversation()
+    turn_id = 'turn-img-compress'
+    repo.add_message(conv.id, 'user', '看看这两张架构图对比', turn_id=turn_id, memory_allowed=True, delivery_status='pending')
+    long_reply = '详细对比分析：' + '架构分层清晰。' * 120
+    assistant = repo.add_message(conv.id, 'assistant', long_reply, turn_id=turn_id, memory_allowed=True, delivery_status='pending')
+    payload = {
+        'title': '看看这两张架构图对比',
+        'content': f'用户：看看这两张架构图对比 [附 2 张图片]\n助手：{long_reply}',
+        'status': 'pending',
+        'model_binding': {'provider_id': 'local', 'model': 'small', 'base_url': LOCAL},
+    }
+    assert repo.commit_completed_turn(conv.id, turn_id, payload) == 2
+    [ep] = [item for item in repo.list_episodes(conv.space_id, conv.id) if item.assistant_message_id == assistant.id]
+    outcome = organizer.organize_turn(ep, provider, 'small')
+    assert outcome.episode is not None
+    assert outcome.episode.status == 'compressed'
+    assert '[附 2 张图片]' in outcome.episode.content
+    assert '[附 2 张图片]' in caller.calls[0][2]['turns'][0]['user_text']

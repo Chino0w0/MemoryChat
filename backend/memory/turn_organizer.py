@@ -24,6 +24,7 @@ _MAX_SUMMARY_CHARS = 3200
 # Reserve room in the approximate 4096-token window for instructions and output.
 _INPUT_TOKENS = 3200
 _REMEMBER_PREFIX = re.compile(r'^\s*(?:(?:请)?(?:帮我)?记住)\s*[:：]\s*')
+_IMAGE_BADGE = re.compile(r'\[附 \d+ 张图片\]')
 _ORDINAL = re.compile(r'第\s*([一二三四1-4])\s*(?:个|项|种|条|套|方案)?')
 _OPTION = re.compile(r'(?:^|\n)\s*(?:[-*]\s*)?([一二三四1-4])[.、:：)）]\s*([^\n]+)')
 _ALTERNATIVES = re.compile(r'还是|或者|\bor\b', re.I)
@@ -289,7 +290,11 @@ class TurnOrganizer:
             chars, tokens = 0, 0.0
             for turn in turns:
                 docs_enabled = self._documents_enabled(turn.assistant, turn.episode.space_id)
-                user = _clip(turn.user.content, 3800, 1470)
+                raw_user = turn.user.content
+                img_badge = _IMAGE_BADGE.search(turn.episode.content)
+                if img_badge is not None and img_badge.group(0) not in raw_user:
+                    raw_user = f'{raw_user} {img_badge.group(0)}'.strip()
+                user = _clip(raw_user, 3800, 1470)
                 assistant = _clip(turn.assistant.content, 3800, 1470) if docs_enabled else ''
                 cost = _cost(user) + _cost(assistant) + 64
                 size = len(user) + len(assistant) + 140
@@ -338,7 +343,14 @@ class TurnOrganizer:
                     results[ep.id] = self._fail(ep, '整理期间引用文档已撤回。')
                 elif isinstance(title, str) and 0 < len(title.strip()) <= 160 and isinstance(content, str) and content.strip():
                     clean_content = content.strip()
-                    if len(clean_content) > 1200:
+                    img_badge = _IMAGE_BADGE.search(ep.content)
+                    if img_badge is not None and img_badge.group(0) not in clean_content:
+                        suffix = f' {img_badge.group(0)}'
+                        if len(clean_content) + len(suffix) > 1200:
+                            clean_content = clean_content[:1200 - len(suffix) - 1].rstrip() + '…' + suffix
+                        else:
+                            clean_content += suffix
+                    elif len(clean_content) > 1200:
                         clean_content = clean_content[:1199].rstrip() + '…'
                     results[ep.id] = self.repo.update_episode_compressed(ep.id, title.strip(), clean_content,
                                                                          expected_updated_at=ep.updated_at)
@@ -482,8 +494,11 @@ class TurnOrganizer:
             if len(quote.strip()) < 4:
                 return empty
             # Publish only the user's words, not a model's elaboration of an explicit command.
-            prefixed = _REMEMBER_PREFIX.sub('', user, count=1)
-            content = (prefixed if prefixed != user else quote).strip()
+            if trace.triggered_clause and trace.triggered_clause != user[:120]:
+                content = _REMEMBER_PREFIX.sub('', trace.triggered_clause, count=1).strip()
+            else:
+                prefixed = _REMEMBER_PREFIX.sub('', user, count=1)
+                content = (prefixed if prefixed != user else quote).strip()
             if not 4 <= len(content) <= 2000:
                 return empty
         if (not self._active(ep) or not current_docs_ok

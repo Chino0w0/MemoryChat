@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatComposer } from '../components/chat/ChatComposer';
 import { ImageLightbox } from '../components/chat/ImageLightbox';
 import { MessageList } from '../components/chat/MessageList';
+import { Sidebar } from '../components/Sidebar';
 import { MarkdownRenderer, isSafeImageUrl } from '../components/MarkdownRenderer';
 import { useChatStore } from '../store/useChatStore';
 import { MAX_IMAGE_BYTES, MAX_RAW_IMAGE_BYTES, prepareImageFile, revokePendingImages } from '../utils/imageAttachment';
@@ -156,10 +157,44 @@ describe('multimodal image utilities and UI', () => {
     render(<MessageList readOnly={false} />);
     const previewA = screen.getByRole('button', { name: '预览图片 a.png' });
     expect(previewA).toBeVisible();
-    expect(screen.getByRole('button', { name: '预览图片 b.png' })).toBeVisible();
+    expect(previewA).toHaveAttribute('title', 'a.png');
+    expect(screen.getByRole('button', { name: '预览图片 b.png' })).toHaveAttribute('title', 'b.png');
     fireEvent.click(previewA);
     expect(screen.getByRole('dialog', { name: '图片预览' })).toBeVisible();
     expect(screen.getByText('1 / 2')).toBeVisible();
+  });
+
+  it('requires inline two-step confirmation before deleting a sidebar conversation', () => {
+    const removeConversation = vi.fn().mockResolvedValue(undefined);
+    act(() => {
+      useChatStore.setState({
+        sidebarOpen: true,
+        conversations: [
+          {
+            id: 'conv-del',
+            title: '重要架构讨论',
+            active_provider_id: 'p1',
+            active_model: 'm1',
+            active_skills: [],
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            memory_enabled: true,
+          },
+        ],
+        activeConvId: 'conv-del',
+        removeConversation,
+      });
+    });
+    render(<Sidebar theme="light" onChangeTheme={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '删除会话 重要架构讨论' }));
+    expect(removeConversation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '取消删除会话' }));
+    expect(removeConversation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '删除会话 重要架构讨论' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认删除会话 重要架构讨论' }));
+    expect(removeConversation).toHaveBeenCalledTimes(1);
+    expect(removeConversation).toHaveBeenCalledWith('conv-del');
   });
 
   it('cleans up already-uploaded unbound attachments when a multi-image upload batch partially fails', async () => {

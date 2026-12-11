@@ -2,14 +2,12 @@ import { useState } from 'react';
 import { Check, Pencil, Pin, Search, Trash2, X } from 'lucide-react';
 import { useChatStore } from '../store/useChatStore';
 import type { MemoryItem } from '../types';
+import type { DrawerTab } from '../store/slices/spaceSlice';
 import { SpaceNotebookTab } from './memory/SpaceNotebookTab';
 import { EpisodesTab } from './memory/EpisodesTab';
 import { DocumentsTab } from './memory/DocumentsTab';
 
-type DrawerTab = 'notebook' | 'episodes' | 'documents';
-
 export function MemoryDrawer() {
-  const [tab, setTab] = useState<DrawerTab>('notebook');
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -17,8 +15,8 @@ export function MemoryDrawer() {
   const [panelError, setPanelError] = useState('');
 
   const {
-    drawerOpen, health, memories, summaries, topK, threshold,
-    setDrawerOpen, setAboutMeReaderOpen, setTopK, setThreshold, addMemory, updateMemoryContent,
+    drawerOpen, drawerTab, health, memories, summaries, topK, threshold,
+    setDrawerOpen, setDrawerTab, setAboutMeReaderOpen, setTopK, setThreshold, addMemory, updateMemoryContent,
     toggleMemoryEnable, toggleMemoryPin, archiveMemory,
   } = useChatStore();
 
@@ -78,13 +76,13 @@ export function MemoryDrawer() {
       {spacesEnabled && <div className="px-3 pt-3 shrink-0">
         <div className="grid grid-cols-3 p-0.5 rounded-lg border text-xs" style={{ background: 'var(--mc-bg)', borderColor: 'var(--mc-border)' }}>
           {tabs.map(item => {
-            const active = tab === item.id;
+            const active = drawerTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => { setTab(item.id); setEditingId(null); }}
+                onClick={() => { setDrawerTab(item.id); setEditingId(null); }}
                 className="py-1.5 rounded-md font-medium cursor-pointer transition-colors inline-flex items-center justify-center gap-1"
                 style={{ background: active ? 'var(--mc-surface)' : 'transparent', color: active ? 'var(--mc-fg)' : 'var(--mc-fg-muted)' }}
               >
@@ -98,11 +96,11 @@ export function MemoryDrawer() {
       {panelError && <p role="alert" className="px-3 pt-2 text-xs">{panelError}</p>}
 
       <div className="flex-1 min-h-0 overflow-y-auto p-3 text-xs space-y-4">
-        {spacesEnabled && tab === 'notebook' && <SpaceNotebookTab />}
-        {spacesEnabled && tab === 'episodes' && <EpisodesTab />}
-        {spacesEnabled && tab === 'documents' && <DocumentsTab />}
+        {spacesEnabled && drawerTab === 'notebook' && <SpaceNotebookTab />}
+        {spacesEnabled && drawerTab === 'episodes' && <EpisodesTab />}
+        {spacesEnabled && drawerTab === 'documents' && <DocumentsTab />}
 
-        {(!spacesEnabled || tab === 'notebook') && <details open={!spacesEnabled} className="border-t pt-3" style={{ borderColor: 'var(--mc-border)' }}>
+        {(!spacesEnabled || drawerTab === 'notebook') && <details open={!spacesEnabled} className="border-t pt-3" style={{ borderColor: 'var(--mc-border)' }}>
           <summary className="cursor-pointer text-xs font-semibold select-none">旧记忆卡与摘要</summary>
 
           <div className="pt-2.5 space-y-2.5">

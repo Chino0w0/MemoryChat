@@ -198,6 +198,39 @@ describe('关于我.md 与 AI 性格', () => {
     await waitFor(() => expect(calls.some(call => call.url === '/api/spaces/coding/documents/doc-1' && call.method === 'PATCH')).toBe(true));
   });
 
+  it('归档笔记会立即同步减少当前空间的 note_count', async () => {
+    const calls = mockBackend();
+    await mount();
+    act(() => useChatStore.setState(state => ({
+      spaces: state.spaces.map(space => space.id === 'coding' ? { ...space, note_count: 2 } : space),
+    })));
+    await act(async () => { await store().archiveNoteSection('note-2'); });
+    expect(calls).toContainEqual({ url: '/api/spaces/coding/notes/note-2', method: 'DELETE', body: undefined });
+    expect(store().spaces.find(space => space.id === 'coding')?.note_count).toBe(1);
+  });
+
+  it('openDrawerTab 会打开抽屉并高亮参考资料 Tab', async () => {
+    mockBackend();
+    await mount();
+    act(() => store().openDrawerTab('documents'));
+    expect(store().drawerOpen).toBe(true);
+    expect(store().drawerTab).toBe('documents');
+    expect(button('参考资料')).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByText('guide.md')).toBeVisible();
+  });
+
+  it('参考资料导入会在读取文件前拦截超过 2 MB 的文件', async () => {
+    const calls = mockBackend();
+    await mount();
+    act(() => store().openDrawerTab('documents'));
+    const input = document.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    const file = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'large.md', { type: 'text/markdown' });
+    fireEvent.change(input!, { target: { files: [file] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('文件超过 2 MB 上限');
+    expect(calls.some(call => call.url === '/api/spaces/coding/documents' && call.method === 'POST')).toBe(false);
+  });
+
   it('隐藏维度按性格持久化；虚拟性格即使 PATCH 失败仍发送显式空 preset_id', async () => {
     const calls = mockBackend({ patchFails: true });
     await mount();

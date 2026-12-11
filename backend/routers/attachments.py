@@ -69,4 +69,8 @@ def build_attachments_router(attachment_store: AttachmentStore, repo: Repository
             },
         )
 
+    @router.delete("/attachments/{att_id}")
+    def delete_unbound_attachment(att_id: str) -> dict[str, bool]:
+        return {"deleted": attachment_store.delete_unbound(att_id)}
+
     return router

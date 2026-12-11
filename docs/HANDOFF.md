@@ -1,7 +1,7 @@
 # MemoryChat 交付与维护交接文档（HANDOFF）
 
-> 更新时间：2026-12-10
-> 当前状态：**课设全功能端到端跑通 + 49 轮真机养号盲测通过 + 14 个实机 Bug 修复 + KV 前缀缓存与 UI/UX 终审完成 + 369 项自动化测试全绿**。
+> 更新时间：2026-12-11
+> 当前状态：**课设全功能端到端跑通 + 49 轮真机养号盲测通过 + 双模型（主审 + Astra）交叉审查 P1 全面收口 + Gemini 风格多模态图片对话上线与真机验证通过 + 400 项自动化测试全绿**。
 
 ---
 
@@ -47,12 +47,12 @@
 
 | 验证项 | 命令 | 结果 |
 |---|---|---|
-| 后端全量测试（含万级向量性能红线） | `cd backend && python -B -m pytest tests -q` | **293 passed, 0 failed** |
+| 后端全量测试（含万级向量性能红线与多模态附件链路） | `cd backend && python -B -m pytest tests -q` | **314 passed, 0 failed** |
 | 前端 TypeScript 类型检查 | `cd frontend && npx tsc --noEmit` | **0 errors** |
-| 前端组件与生命周期单测 | `cd frontend && npx vitest run` | **7 files, 67 passed** |
-| 前端生产构建 | `cd frontend && npm run build` | **0 errors (1.86 s)** |
-| 离线评测边界测试 | `python -B -m unittest discover -s ml_experiments/tests -v` | **9 passed (0.076 s)** |
-| 49 轮真机养号 + 盲测 + 隔离 + UI/UX 复核 | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **10/10 召回、14/14 零污染、3/3 盲测命中、100% 隔离、0 报错** |
+| 前端组件与生命周期单测 | `cd frontend && npx vitest run` | **8 files, 77 passed** |
+| 前端生产构建 | `cd frontend && npm run build` | **0 errors** |
+| 离线评测边界测试 | `python -B -m unittest discover -s ml_experiments/tests -v` | **9 passed** |
+| 真机多模态图片对话 + 49 轮养号盲测验收 | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **多模态双图识别、灯箱、刷新持久化与删会话清盘全通过，0 报错** |
 
 ---
 
@@ -63,6 +63,8 @@
 3. **默认门控切换说明**：`main.py` 保持默认 `lr` 以兼容历史离线复现协议；生产聊天推荐启动时设 `MEMORYCHAT_GATE_BACKEND=rbt3` 以获得更强的长复合句语义泛化能力。
 
 
-### Option B 前端单主空间与后端多空间隔离
+### Option B 前端单主空间、P1 加固与独立多模态附件存储（2026-12-11）
 
-前端方案 B 统一使用 `coding` 空间中的「关于我.md」作为主空间；历史 `journal` 会话仅兼容保留并按只读方式展示。后端仍保留多空间表结构，并由会话所属空间与 `allow_cross_session_recall` 严格执行记忆和摘要隔离边界。
+- **单主空间 + 后端多空间隔离**：前端方案 B 统一使用 `coding` 空间中的「关于我.md」作为主空间，历史 `journal` 会话仅兼容保留；后端保留多空间表结构，并由 `memory_search` 工具与 `chat.py` 严格执行跨空间隔离。
+- **P1 审计收口**：新增 SQLite 15s `busy_timeout`、滚动摘要 `3200` 字上限与写事务原子游标 CAS、`OrganizerQueue` 重试透传 `auto_apply_notes`、`GateService` 混合第三人称显式记住自述子句优先放行、归档旧 `scripts/` 至 `archive/lab_scripts/`、前端 `note_count` 同步与文档 2MB 拦截。
+- **独立多模态附件存储**：图片二进制与元数据隔离存放于 `backend/data/attachments/`（独立 `attachments.db`，主库 `memorychat.db` 保持 `schema v3` 不变）；支持 `+` 菜单（上传图片 + 跳转参考资料）、粘贴/拖拽、Gemini 风格右对齐图卡、原生 `<dialog closedby="any">` 灯箱、纯文本模型优雅中文提示与删会话级联清理。

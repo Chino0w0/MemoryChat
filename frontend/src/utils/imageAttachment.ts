@@ -2,6 +2,7 @@ import type { PendingImageAttachment } from '../types';
 
 export const MAX_IMAGES_PER_MESSAGE = 4;
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+export const MAX_RAW_IMAGE_BYTES = 25 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const MAX_IMAGE_DIMENSION = 1920;
 const COMPRESS_AFTER_BYTES = 2 * 1024 * 1024;
@@ -90,6 +91,7 @@ async function compressToJpeg(file: File, dataUrl: string, width: number, height
 
 export async function prepareImageFile(file: File): Promise<PendingImageAttachment> {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) throw new Error('仅支持 PNG、JPEG、WebP 或 GIF 图片。');
+  if (file.size > MAX_RAW_IMAGE_BYTES) throw new Error('单张图片原始体积不能超过 25 MB。');
   if (file.type === 'image/gif' && file.size > MAX_IMAGE_BYTES) throw new Error('单张图片不能超过 8 MB。');
 
   const originalData = await blobToBase64(file);

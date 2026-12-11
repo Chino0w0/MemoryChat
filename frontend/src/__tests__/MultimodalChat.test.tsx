@@ -5,7 +5,7 @@ import { ImageLightbox } from '../components/chat/ImageLightbox';
 import { MessageList } from '../components/chat/MessageList';
 import { MarkdownRenderer, isSafeImageUrl } from '../components/MarkdownRenderer';
 import { useChatStore } from '../store/useChatStore';
-import { MAX_IMAGE_BYTES, prepareImageFile, revokePendingImages } from '../utils/imageAttachment';
+import { MAX_IMAGE_BYTES, MAX_RAW_IMAGE_BYTES, prepareImageFile, revokePendingImages } from '../utils/imageAttachment';
 
 function file(name: string, type: string, bytes = 4): File {
   return new File([new Uint8Array(bytes)], name, { type });
@@ -33,8 +33,9 @@ describe('multimodal image utilities and UI', () => {
     });
   });
 
-  it('rejects unsupported MIME types and oversized GIFs', async () => {
+  it('rejects unsupported MIME types, >25MB raw inputs, and oversized GIFs before memory reads', async () => {
     await expect(prepareImageFile(file('note.pdf', 'application/pdf'))).rejects.toThrow('仅支持 PNG、JPEG、WebP 或 GIF 图片。');
+    await expect(prepareImageFile(file('huge.png', 'image/png', MAX_RAW_IMAGE_BYTES + 1))).rejects.toThrow('单张图片原始体积不能超过 25 MB。');
     await expect(prepareImageFile(file('large.gif', 'image/gif', MAX_IMAGE_BYTES + 1))).rejects.toThrow('单张图片不能超过 8 MB。');
   });
 
@@ -159,5 +160,33 @@ describe('multimodal image utilities and UI', () => {
     fireEvent.click(previewA);
     expect(screen.getByRole('dialog', { name: '图片预览' })).toBeVisible();
     expect(screen.getByText('1 / 2')).toBeVisible();
+  });
+
+  it('cleans up already-uploaded unbound attachments when a multi-image upload batch partially fails', async () => {
+    const calls: { url: string; method: string }[] = [];
+    let uploadIndex = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method || 'GET';
+      calls.push({ url, method });
+      if (url === '/api/attachments' && method === 'POST') {
+        uploadIndex += 1;
+        if (uploadIndex === 1) {
+          return Response.json({
+            id: 'att_0123456789abcdef', filename: 'ok.png', mime_type: 'image/png',
+            size_bytes: 4, width: 10, height: 10, url: '/api/attachments/att_0123456789abcdef',
+          });
+        }
+        return Response.json({ detail: '存储写入失败' }, { status: 500 });
+      }
+      return Response.json({ deleted: true });
+    });
+    const img1 = await prepareImageFile(file('ok.png', 'image/png'));
+    const img2 = await prepareImageFile(file('bad.png', 'image/png'));
+    const accepted = vi.fn();
+    await useChatStore.getState().sendMessage('两张图', accepted, [img1, img2]);
+    expect(accepted).not.toHaveBeenCalled();
+    expect(useChatStore.getState().notice).toContain('图片上传失败');
+    await waitFor(() => expect(calls).toContainEqual({ url: '/api/attachments/att_0123456789abcdef', method: 'DELETE' }));
   });
 });

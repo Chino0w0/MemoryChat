@@ -257,15 +257,18 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
         const id = convId;
         let uploadedAttachments = [] as Awaited<ReturnType<typeof api.uploadAttachment>>[];
         if (images.length > 0) {
-          try {
-            uploadedAttachments = await Promise.all(images.map(image => api.uploadAttachment({
-              filename: image.filename, mime_type: image.mimeType, data_base64: image.dataBase64,
-              width: image.width, height: image.height, conversation_id: id!,
-            })));
-          } catch (err) {
-            if (foreground()) set({ streaming: false, abortController: null, notice: '图片上传失败：' + describeError(err) });
+          const settled = await Promise.allSettled(images.map(image => api.uploadAttachment({
+            filename: image.filename, mime_type: image.mimeType, data_base64: image.dataBase64,
+            width: image.width, height: image.height, conversation_id: id!,
+          })));
+          const succeeded = settled.flatMap(res => res.status === 'fulfilled' ? [res.value] : []);
+          const failed = settled.find(res => res.status === 'rejected');
+          if (failed || !foreground()) {
+            for (const att of succeeded) void api.deleteAttachment(att.id).catch(() => {});
+            if (failed && foreground()) set({ streaming: false, abortController: null, notice: '图片上传失败：' + describeError(failed.reason) });
             return;
           }
+          uploadedAttachments = succeeded;
         }
         accepted?.();
         revokePendingImages(images);

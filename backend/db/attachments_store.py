@@ -323,6 +323,17 @@ class AttachmentStore:
             ).fetchall()
         return self._delete_records([self._record(row) for row in rows])
 
+    def delete_unbound(self, att_id: str) -> bool:
+        if not _ATTACHMENT_ID_RE.fullmatch(str(att_id)) or not self.db_path.exists():
+            return False
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM attachments WHERE id = ? AND message_id = ''", (att_id,)
+            ).fetchone()
+        if row is None:
+            return False
+        return self._delete_records([self._record(row)]) > 0
+
     def cleanup_orphans(self, max_age_seconds: int = 3600) -> int:
         if not self.db_path.exists():
             return 0

@@ -141,3 +141,22 @@ def test_cleanup_orphans_removes_old_unbound_uploads(tmp_path: Path):
     assert store.cleanup_orphans(max_age_seconds=3600) == 1
     assert store.get(old.id) is None and not old_path.exists()
     assert store.get(bound.id) is not None and bound_path.exists()
+
+
+def test_delete_unbound_attachment_endpoint_protects_bound_images(tmp_path: Path):
+    client, repo, store = _client(tmp_path)
+    encoded_png = base64.b64encode(PNG).decode("ascii")
+    with client:
+        conv = repo.create_conversation(title="Cleanup")
+        msg = repo.add_message(conv.id, "user", "hi")
+        unbound = client.post("/api/attachments", json={
+            "filename": "u.png", "data_base64": encoded_png, "conversation_id": conv.id,
+        }).json()["id"]
+        bound = client.post("/api/attachments", json={
+            "filename": "b.png", "data_base64": encoded_png, "conversation_id": conv.id,
+        }).json()["id"]
+        store.bind_to_message([bound], conversation_id=conv.id, message_id=msg.id)
+        assert client.delete(f"/api/attachments/{unbound}").json() == {"deleted": True}
+        assert store.get(unbound) is None
+        assert client.delete(f"/api/attachments/{bound}").json() == {"deleted": False}
+        assert store.get(bound) is not None

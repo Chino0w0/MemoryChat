@@ -131,6 +131,8 @@ export const api = {
     request<ChatMessage[]>(`/api/conversations/${encodeURIComponent(convId)}/messages`),
   uploadAttachment: (payload: { filename: string; mime_type: string; data_base64: string; width: number; height: number; conversation_id?: string }) =>
     request<MessageAttachment>('/api/attachments', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteAttachment: (attId: string) =>
+    request<{ deleted: boolean }>(`/api/attachments/${encodeURIComponent(attId)}`, { method: 'DELETE' }),
 
   getSpaces: () => request<SpaceInfo[]>('/api/spaces'),
   createSpace: (payload: { name: string; description?: string; allow_cross_session_recall?: boolean }) =>

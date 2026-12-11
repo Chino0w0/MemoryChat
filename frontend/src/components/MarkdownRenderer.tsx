@@ -11,7 +11,7 @@ type BlockNode =
   | { kind: 'ol'; items: string[] }
   | { kind: 'paragraph'; lines: string[] };
 
-const INLINE_TOKEN_RE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|\[[^\]]+\]\([^)\s]+\))/g;
+const INLINE_TOKEN_RE = /(!\[[^\]]*\]\([^)\s]+\)|`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*|\[[^\]]+\]\([^)\s]+\))/g;
 const FENCE_OPEN_RE = /^```([a-zA-Z0-9_+#.-]*)\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(\S.*)$/;
 const HR_RE = /^\s*(?:---+|\*\*\*+|___+)\s*$/;
@@ -19,6 +19,11 @@ const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/;
 
 function isSafeHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url.trim());
+}
+
+export function isSafeImageUrl(url: string): boolean {
+  const value = url.trim();
+  return /^https?:\/\//i.test(value) || /^\/api\/attachments\/att_[0-9a-f]{16}$/.test(value);
 }
 
 function splitTableRow(line: string): string[] {
@@ -47,13 +52,26 @@ function isBlockStart(lines: string[], index: number): boolean {
   );
 }
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(text: string, keyPrefix: string, onImageClick?: (img: { url: string; alt: string; filename?: string }) => void): ReactNode[] {
   const parts = text.split(INLINE_TOKEN_RE);
   const nodes: ReactNode[] = [];
 
   parts.forEach((part, idx) => {
     if (!part) return;
     const key = `${keyPrefix}-${idx}`;
+
+    const imageMatch = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(part);
+    if (imageMatch) {
+      const [, alt, url] = imageMatch;
+      if (isSafeImageUrl(url)) {
+        nodes.push(
+          <button key={key} type="button" className="block max-w-full overflow-hidden rounded-xl text-left cursor-zoom-in" onClick={() => onImageClick?.({ url, alt, filename: alt || undefined })}>
+            <img src={url} alt={alt} loading="lazy" decoding="async" className="max-h-[420px] max-w-full rounded-xl object-contain" />
+          </button>,
+        );
+      } else nodes.push(part);
+      return;
+    }
 
     if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
       nodes.push(
@@ -284,13 +302,14 @@ function CodeBlockCard({ language, code }: { language: string; code: string }) {
 interface MarkdownRendererProps {
   content: string;
   streaming?: boolean;
+  onImageClick?: (img: { url: string; alt: string; filename?: string }) => void;
 }
 
 /**
  * Pure React element Markdown & fenced code block renderer.
  * Every text fragment is mounted as a safe React text node with zero raw HTML injection.
  */
-export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, streaming, onImageClick }: MarkdownRendererProps) {
   if (!content) {
     return streaming ? (
       <span className="inline-block text-sm animate-pulse" style={{ color: 'var(--mc-fg-muted)' }}>
@@ -326,7 +345,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
                         className="px-3 py-2 font-semibold border-b"
                         style={{ borderColor: 'var(--mc-border)' }}
                       >
-                        {renderInline(header, `${blockKey}-th-${hIdx}`)}
+                        {renderInline(header, `${blockKey}-th-${hIdx}`, onImageClick)}
                       </th>
                     ))}
                   </tr>
@@ -336,7 +355,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
                     <tr key={`${blockKey}-tr-${rIdx}`} className="border-b last:border-b-0" style={{ borderColor: 'var(--mc-border)' }}>
                       {block.headers.map((_, cIdx) => (
                         <td key={`${blockKey}-td-${rIdx}-${cIdx}`} className="px-3 py-2 align-top">
-                          {renderInline(row[cIdx] ?? '', `${blockKey}-td-${rIdx}-${cIdx}`)}
+                          {renderInline(row[cIdx] ?? '', `${blockKey}-td-${rIdx}-${cIdx}`, onImageClick)}
                         </td>
                       ))}
                     </tr>
@@ -356,7 +375,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
                 : 'text-[15px] font-semibold mt-1.5';
           return (
             <h3 key={blockKey} className={sizeClass}>
-              {renderInline(block.text, blockKey)}
+              {renderInline(block.text, blockKey, onImageClick)}
             </h3>
           );
         }
@@ -370,7 +389,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
             >
               {block.lines.map((line, lIdx) => (
                 <p key={`${blockKey}-q-${lIdx}`} className="m-0">
-                  {renderInline(line, `${blockKey}-q-${lIdx}`)}
+                  {renderInline(line, `${blockKey}-q-${lIdx}`, onImageClick)}
                 </p>
               ))}
             </blockquote>
@@ -381,7 +400,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
           return (
             <ul key={blockKey} className="list-disc pl-5 space-y-1 my-1.5">
               {block.items.map((item, iIdx) => (
-                <li key={`${blockKey}-ul-${iIdx}`}>{renderInline(item, `${blockKey}-ul-${iIdx}`)}</li>
+                <li key={`${blockKey}-ul-${iIdx}`}>{renderInline(item, `${blockKey}-ul-${iIdx}`, onImageClick)}</li>
               ))}
             </ul>
           );
@@ -391,7 +410,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
           return (
             <ol key={blockKey} className="list-decimal pl-5 space-y-1 my-1.5">
               {block.items.map((item, iIdx) => (
-                <li key={`${blockKey}-ol-${iIdx}`}>{renderInline(item, `${blockKey}-ol-${iIdx}`)}</li>
+                <li key={`${blockKey}-ol-${iIdx}`}>{renderInline(item, `${blockKey}-ol-${iIdx}`, onImageClick)}</li>
               ))}
             </ol>
           );
@@ -402,7 +421,7 @@ export function MarkdownRenderer({ content, streaming }: MarkdownRendererProps) 
             {block.lines.map((line, lIdx) => (
               <span key={`${blockKey}-p-${lIdx}`}>
                 {lIdx > 0 ? '\n' : ''}
-                {renderInline(line, `${blockKey}-p-${lIdx}`)}
+                {renderInline(line, `${blockKey}-p-${lIdx}`, onImageClick)}
               </span>
             ))}
           </p>

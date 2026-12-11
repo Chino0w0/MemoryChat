@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import { api, ChatRejected, isAbortError } from '../../api';
 import { ABOUT_ME_SPACE_ID, mergePersonas, resolveActivePersona } from '../../personas';
+import { resolveActiveTone } from '../../tones';
 import type { ChatMessage, Conversation, NoteSection, NoteSuggestion, PendingImageAttachment, ToolCallEvent } from '../../types';
 import { revokePendingImages } from '../../utils/imageAttachment';
 import { available, routeIssue } from '../modelRouting';
@@ -52,7 +53,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
   const queues = new Map<string, SettingsQueue>();
   const undoingNotes = new Set<string>();
   const newConversationBinding = (state: ChatStore) => {
-    const persona = resolveActivePersona(state.presets, state.activePersonaId);
+    const persona = resolveActivePersona(state.presets, state.activePersonaId, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
     return {
       space_id: ABOUT_ME_SPACE_ID,
       preset_id: state.health?.features?.spaces === true && state.presets.some(p => p.id === persona.presetId && p.space_id === ABOUT_ME_SPACE_ID)
@@ -129,7 +130,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
     selectConversation: async conv => {
       const epoch = runtime.exitView();
       const state = get();
-      const personas = mergePersonas(state.presets);
+      const personas = mergePersonas(state.presets, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
       const persona = personas.find(item => conv.preset_id ? item.presetId === conv.preset_id : state.health?.features?.spaces === true && conv.preset_id === '' && item.id === 'gentle-friend') ?? personas[0];
       set({ activeConvId: conv.id, incognito: !conv.memory_enabled, activeSkills: conv.active_skills || [],
         selectedProviderId: conv.active_provider_id, selectedModel: conv.active_model,
@@ -212,7 +213,9 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
       const images = pendingImages.slice(0, 4);
       if ((!content && images.length === 0) || state.streaming || state.loading || state.loadFailed) return;
       const spacesEnabled = state.health?.features?.spaces === true;
-      const persona = resolveActivePersona(state.presets, state.activePersonaId);
+      const persona = resolveActivePersona(state.presets, state.activePersonaId, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
+      const tone = resolveActiveTone(state.activeToneId, state.toneOverrides, state.customTones);
+      const toneStyle = tone.prompt.trim() ? Array.from(tone.prompt.trim()).slice(0, 1500).join('') : '';
       const activeNotes = new Set(state.noteSections.filter(note => note.status === 'active').map(note => note.id));
       const configuredExclusions = state.excludedNoteIdsByPersona[persona.id] ?? [];
       const excludedNoteIds = spacesEnabled ? [...new Set(configuredExclusions)].filter(id => activeNotes.has(id)) : [];
@@ -285,6 +288,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
             emit_synergy_events: true, auto_apply_notes: true, preset_id: persona.presetId ?? '',
             persona_style: Array.from(persona.style).slice(0, 1500).join(''), excluded_note_ids: excludedNoteIds,
           } : {}),
+          ...(toneStyle ? { tone_style: toneStyle } : {}),
           ...(!state.incognito && state.worker.mode === 'fixed' ? { worker_provider_id: state.worker.providerId, worker_model: state.worker.model } : {}),
         }, {
           onDelta: delta => { if (!saved && foreground()) update(asstId, m => ({ ...m, content: m.content + delta })); },

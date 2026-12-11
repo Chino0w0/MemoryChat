@@ -19,7 +19,7 @@ from db.attachments_store import AttachmentStore
 from db.repository import PrivacySchemaError, Repository
 from jobs.organizer_queue import OrganizerQueue
 from llm.provider import normalize_base_url
-from memory.context_builder import BuiltContext, ContextBuilder
+from memory.context_builder import TONE_STYLE_PREFIX, BuiltContext, ContextBuilder, _safe_text
 from memory.pipeline import MemoryPipeline
 from memory.turn_organizer import TurnOrganizer
 from security import escape_prompt_boundaries, redact_secrets, sanitize_label_token
@@ -248,6 +248,7 @@ def build_chat_router(
                 memory_enabled=mem_enabled,
                 preset_id=effective_preset_id,
                 style_override=req.persona_style or "",
+                tone_style=req.tone_style or "",
                 excluded_note_ids=frozenset(req.excluded_note_ids or ()),
                 recent_window=pipeline.recent_window,
                 summary_batch_size=pipeline.summary_batch_size,
@@ -278,6 +279,7 @@ def build_chat_router(
                 memory_enabled=mem_enabled,
                 preset_id=effective_preset_id,
                 style_override=req.persona_style or "",
+                tone_style=req.tone_style or "",
                 excluded_note_ids=frozenset(req.excluded_note_ids or ()),
                 recent_window=pipeline.recent_window,
                 summary_batch_size=pipeline.summary_batch_size,
@@ -303,6 +305,8 @@ def build_chat_router(
                 if message.role in {"user", "assistant"}
             ]
             system_prompt = legacy_ctx.system_prompt
+            if (req.tone_style or "").strip():
+                system_prompt += f"\n\n{TONE_STYLE_PREFIX}" + _safe_text(req.tone_style.strip())
             refs = legacy_ctx.items_as_dicts()
             retrieval_mode = "none" if not mem_enabled else "legacy"
             retrieval_latency_ms = 0.0

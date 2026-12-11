@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, EyeOff, Layers, PanelLeftOpen, Plus } from 'lucide-react';
-import { resolveActivePersona } from '../../personas';
+import { ABOUT_ME_SPACE_ID, resolveActivePersona } from '../../personas';
 import { useChatStore } from '../../store/useChatStore';
 
 export function ChatHeader() {
@@ -9,12 +9,12 @@ export function ChatHeader() {
   const {
     sidebarOpen, drawerOpen, incognito, providers, selectedProviderId, selectedModel,
     memories, setSidebarOpen, setDrawerOpen, setSettingsOpen, setSelectedModel,
-    toggleIncognito, health, presets, activePersonaId, noteSections, excludedNoteIdsByPersona,
+    toggleIncognito, health, presets, activePersonaId, builtinPersonaOverrides, noteSections, excludedNoteIdsByPersona,
   } = useChatStore();
 
   const activeProviderModel = providers.find(provider => provider.id === selectedProviderId);
   const spacesEnabled = health?.features?.spaces === true;
-  const persona = resolveActivePersona(presets, activePersonaId);
+  const persona = resolveActivePersona(presets, activePersonaId, ABOUT_ME_SPACE_ID, builtinPersonaOverrides);
   const hidden = new Set(excludedNoteIdsByPersona[persona.id] ?? []);
   const enabledMemCount = spacesEnabled ? noteSections.filter(note => note.status === 'active' && !hidden.has(note.id)).length
     : memories.filter(memory => memory.is_enabled && memory.recall_origin !== 'unreviewed').length;

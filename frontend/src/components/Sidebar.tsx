@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { mergePersonas } from '../personas';
+import { ABOUT_ME_SPACE_ID, mergePersonas } from '../personas';
 import { useChatStore } from '../store/useChatStore';
 import type { Conversation, ThemeMode } from '../types';
 
@@ -48,14 +48,14 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
 
   const {
     sidebarOpen, conversations, activeConvId, memories, drawerOpen, health,
-    presets, noteSections, activePersonaId, excludedNoteIdsByPersona,
+    presets, noteSections, activePersonaId, builtinPersonaOverrides, excludedNoteIdsByPersona,
     setSidebarOpen, setDrawerOpen, setSettingsOpen, setNotice,
     setAboutMeReaderOpen, setPersonaModalOpen, selectPersona, deletePersona,
     startNewConversation, selectConversation, renameConversation, removeConversation,
   } = useChatStore();
 
   const spacesEnabled = health?.features?.spaces === true;
-  const personas = mergePersonas(presets);
+  const personas = mergePersonas(presets, ABOUT_ME_SPACE_ID, builtinPersonaOverrides);
   const activeMemCount = memories.filter(m => m.is_enabled && m.recall_origin !== 'unreviewed').length;
   const normalizedQuery = query.trim().toLowerCase();
   const scoped = conversations.filter(c => !normalizedQuery || c.title.toLowerCase().includes(normalizedQuery));
@@ -245,20 +245,40 @@ export function Sidebar({ theme, onChangeTheme }: Props) {
                 const active = persona.id === activePersonaId;
                 const hidden = new Set(excludedNoteIdsByPersona[persona.id] ?? []);
                 const visible = noteSections.filter(note => note.status === 'active' && !hidden.has(note.id)).length;
-                return <li key={persona.id} className="group relative rounded-lg border p-1 transition-colors"
+                return <li key={persona.id} className="group flex items-start gap-0.5 rounded-lg border p-1 transition-colors"
                   style={{ background: active ? 'var(--mc-surface)' : 'transparent', borderColor: active ? 'var(--mc-primary)' : 'var(--mc-border)' }}>
-                  <button type="button" aria-label={persona.name} aria-pressed={active} onClick={() => void selectPersona(persona.id)} className="w-full min-w-0 space-y-0.5 p-1.5 text-left cursor-pointer">
+                  <button type="button" aria-label={persona.name} aria-pressed={active} onClick={() => void selectPersona(persona.id)} className="flex-1 min-w-0 space-y-0.5 p-1.5 text-left cursor-pointer">
                     <span className="flex items-center justify-between gap-1.5">
                       <span className="truncate text-xs font-semibold">{persona.name}</span>
-                      <span className={`shrink-0 text-[10px] transition-opacity ${!persona.isBuiltin ? 'group-hover:opacity-0 group-has-[:focus-visible]:opacity-0' : ''}`} style={{ color: 'var(--mc-fg-muted)' }}>读 {visible} 个维度</span>
+                      <span className="shrink-0 text-[10px]" style={{ color: 'var(--mc-fg-muted)' }}>读 {visible} 个维度</span>
                     </span>
                     <span className="block truncate text-[11px]" style={{ color: 'var(--mc-fg-muted)' }}>{persona.tagline}</span>
                   </button>
-                  {!persona.isBuiltin && <div className="opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md px-0.5"
-                    style={{ background: active ? 'var(--mc-surface)' : 'var(--mc-sidebar)' }}>
-                    <button type="button" aria-label={`编辑性格 ${persona.name}`} title="编辑性格" onClick={() => setPersonaModalOpen(true, persona.id)} className="p-1 rounded hover:opacity-80 cursor-pointer" style={{ color: 'var(--mc-fg-muted)' }}><Pencil size={12} aria-hidden="true" /></button>
-                    <button type="button" aria-label={`删除性格 ${persona.name}`} title="删除性格" onClick={() => void removePersona(persona.id)} disabled={deletingPersonaId !== null} className="p-1 rounded hover:opacity-80 cursor-pointer disabled:opacity-45" style={{ color: 'var(--mc-fg-muted)' }}><Trash2 size={12} aria-hidden="true" /></button>
-                  </div>}
+                  <div className="flex flex-col items-center gap-0.5 pt-1 pr-0.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`编辑性格 ${persona.name}`}
+                      title="编辑性格与可读维度"
+                      onClick={() => setPersonaModalOpen(true, persona.id)}
+                      className="p-1 rounded opacity-55 group-hover:opacity-100 focus-visible:opacity-100 hover:opacity-100 transition-opacity cursor-pointer"
+                      style={{ color: 'var(--mc-fg-muted)' }}
+                    >
+                      <Pencil size={12} aria-hidden="true" />
+                    </button>
+                    {!persona.isBuiltin && (
+                      <button
+                        type="button"
+                        aria-label={`删除性格 ${persona.name}`}
+                        title="删除性格"
+                        onClick={() => void removePersona(persona.id)}
+                        disabled={deletingPersonaId !== null}
+                        className="p-1 rounded opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100 hover:opacity-100 transition-opacity cursor-pointer disabled:opacity-45"
+                        style={{ color: 'var(--mc-fg-muted)' }}
+                      >
+                        <Trash2 size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </li>;
               })}
             </ul>

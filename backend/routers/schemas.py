@@ -195,6 +195,7 @@ class ChatStreamRequest(BaseModel):
     emit_synergy_events: bool = False
     preset_id: str | None = Field(default=None, max_length=64)
     persona_style: str | None = Field(default=None, max_length=1500)
+    tone_style: str | None = Field(default=None, max_length=1500)
     excluded_note_ids: list[str] | None = Field(default=None, max_length=200)
     auto_apply_notes: bool = False
 

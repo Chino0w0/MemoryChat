@@ -1,6 +1,23 @@
 import type { StateCreator } from 'zustand';
 import { api } from '../../api';
-import { ABOUT_ME_SPACE_ID, mergePersonas, parseAboutMeMarkdown } from '../../personas';
+import {
+  ABOUT_ME_SPACE_ID,
+  getDefaultPersona,
+  mergePersonas,
+  parseAboutMeMarkdown,
+  readBuiltinPersonaOverrides,
+  writeBuiltinPersonaOverrides,
+  type BuiltinPersonaOverrides,
+} from '../../personas';
+import {
+  getDefaultTone,
+  loadToneState,
+  mergeTones,
+  saveToneState,
+  type ToneDraft,
+  type ToneOverride,
+  type TonePreset,
+} from '../../tones';
 import type {
   EpisodeItem,
   HealthResponse,
@@ -97,7 +114,13 @@ export interface SpaceSlice {
   activeSpaceId: string;
   activePresetId: string;
   activePersonaId: string;
+  builtinPersonaOverrides: BuiltinPersonaOverrides;
   excludedNoteIdsByPersona: PersonaExclusions;
+  activeToneId: string;
+  toneOverrides: Record<string, ToneOverride>;
+  customTones: TonePreset[];
+  toneModalOpen: boolean;
+  editingToneId: string | null;
   aboutMeReaderOpen: boolean;
   aboutMeNotesReady: boolean;
   aboutMeReaderEditing: boolean;
@@ -106,11 +129,17 @@ export interface SpaceSlice {
   highlightedNoteId: string | null;
   setAboutMeReaderOpen: (open: boolean, editing?: boolean) => void;
   setPersonaModalOpen: (open: boolean, personaId?: string) => void;
+  setToneModalOpen: (open: boolean, toneId?: string) => void;
   setHighlightedNoteId: (id: string | null) => void;
   selectPersona: (personaId: string) => Promise<void>;
   createPersona: (draft: PersonaDraft) => Promise<void>;
   updatePersona: (personaId: string, draft: PersonaDraft) => Promise<void>;
+  resetBuiltinPersona: (personaId: string) => Promise<void>;
   deletePersona: (personaId: string) => Promise<void>;
+  selectTone: (toneId: string) => void;
+  saveTone: (draft: ToneDraft, editingId?: string | null) => void;
+  resetBuiltinTone: (toneId: string) => void;
+  deleteCustomTone: (toneId: string) => void;
   toggleNoteVisibilityForPersona: (personaId: string, noteId: string) => void;
   saveAboutMeMarkdown: (markdown: string) => Promise<void>;
   spaceLoading: boolean;
@@ -164,9 +193,19 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
     writeExclusions(excludedNoteIdsByPersona);
   };
 
+  const setBuiltinOverrides = (builtinPersonaOverrides: BuiltinPersonaOverrides) => {
+    set({ builtinPersonaOverrides });
+    writeBuiltinPersonaOverrides(builtinPersonaOverrides);
+  };
+
+  const persistTones = (next: { activeToneId: string; toneOverrides: Record<string, ToneOverride>; customTones: TonePreset[] }) => {
+    set(next);
+    saveToneState({ activeToneId: next.activeToneId, overrides: next.toneOverrides, customTones: next.customTones });
+  };
+
   const selectPersona: SpaceSlice['selectPersona'] = async personaId => {
     const state = get();
-    const persona = mergePersonas(state.presets).find(item => item.id === personaId);
+    const persona = mergePersonas(state.presets, spaceId, state.builtinPersonaOverrides).find(item => item.id === personaId);
     if (!persona) return;
     const presetId = persona.presetId ?? '';
     const id = state.activeConvId;
@@ -300,7 +339,13 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
     activeSpaceId: 'coding',
     activePresetId: '',
     activePersonaId: 'coding-assistant',
+    builtinPersonaOverrides: readBuiltinPersonaOverrides(),
     excludedNoteIdsByPersona: readExclusions(),
+    activeToneId: loadToneState().activeToneId,
+    toneOverrides: loadToneState().overrides,
+    customTones: loadToneState().customTones,
+    toneModalOpen: false,
+    editingToneId: null,
     aboutMeReaderOpen: false,
     aboutMeNotesReady: false,
     aboutMeReaderEditing: false,
@@ -328,7 +373,16 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
       const epoch = runtime.exitView();
       ++workspaceRequest;
       ++notesRequest;
-      set({ worker: readWorker(), excludedNoteIdsByPersona: readExclusions(), health: null, aboutMeNotesReady: false, spaceLoading: false });
+      const tones = loadToneState();
+      set({
+        worker: readWorker(),
+        builtinPersonaOverrides: readBuiltinPersonaOverrides(),
+        excludedNoteIdsByPersona: readExclusions(),
+        activeToneId: tones.activeToneId,
+        toneOverrides: tones.overrides,
+        customTones: tones.customTones,
+        health: null, aboutMeNotesReady: false, spaceLoading: false,
+      });
       const [providers, conversations, memories, summaries, skills, health] = await Promise.allSettled([
         api.getProviders(), api.getConversations(), api.getMemories(), api.getSummaries(), api.getSkills(), runtime.loadHealth(),
       ]);
@@ -435,6 +489,9 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
       if (personaModalOpen && !spacesEnabled()) return;
       set({ personaModalOpen, editingPersonaId: personaModalOpen ? personaId ?? null : null });
     },
+    setToneModalOpen: (toneModalOpen, toneId) => {
+      set({ toneModalOpen, editingToneId: toneModalOpen ? toneId ?? null : null });
+    },
     setHighlightedNoteId: highlightedNoteId => set({ highlightedNoteId }),
     createPersona: async draft => {
       const saved = await api.createPreset({ ...cleanPersonaDraft(draft), space_id: spaceId, default_memory_enabled: true });
@@ -448,16 +505,39 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
       }
     },
     updatePersona: async (id, draft) => {
-      const persona = mergePersonas(get().presets).find(item => item.id === id);
-      if (!persona?.presetId || persona.isBuiltin) return;
-      const saved = await api.patchPreset(persona.presetId, cleanPersonaDraft(draft));
-      set(state => ({ presets: state.presets.map(preset => preset.id === saved.id ? saved : preset) }));
+      const state = get();
+      const persona = mergePersonas(state.presets, spaceId, state.builtinPersonaOverrides).find(item => item.id === id);
+      if (!persona) return;
+      const clean = cleanPersonaDraft(draft);
+      if (persona.presetId) {
+        const saved = await api.patchPreset(persona.presetId, clean);
+        set(s => ({ presets: s.presets.map(preset => preset.id === saved.id ? saved : preset) }));
+      } else {
+        setBuiltinOverrides({ ...state.builtinPersonaOverrides, [id]: { name: clean.name, style: clean.system_style } });
+      }
       setExclusions({ ...get().excludedNoteIdsByPersona, [id]: [...new Set(draft.excludedNoteIds)] });
+    },
+    resetBuiltinPersona: async id => {
+      const def = getDefaultPersona(id);
+      if (!def) return;
+      const state = get();
+      if (def.presetId && spacesEnabled()) {
+        const saved = await api.patchPreset(def.presetId, { name: def.name, system_style: def.style });
+        set(s => ({ presets: s.presets.map(preset => preset.id === saved.id ? saved : preset) }));
+      }
+      if (id in state.builtinPersonaOverrides) {
+        const overrides = { ...state.builtinPersonaOverrides };
+        delete overrides[id];
+        setBuiltinOverrides(overrides);
+      }
+      const exclusions = { ...get().excludedNoteIdsByPersona };
+      delete exclusions[id];
+      setExclusions(exclusions);
     },
     deletePersona: async id => {
       if (!spacesEnabled()) return;
       const state = get();
-      const persona = mergePersonas(state.presets).find(item => item.id === id);
+      const persona = mergePersonas(state.presets, spaceId, state.builtinPersonaOverrides).find(item => item.id === id);
       if (!persona?.presetId || persona.isBuiltin) return;
       const presetId = persona.presetId;
       await api.deletePreset(presetId);
@@ -468,6 +548,67 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
       delete exclusions[id];
       setExclusions(exclusions);
       if (wasActive) void selectPersona('coding-assistant');
+    },
+    selectTone: toneId => {
+      const state = get();
+      const valid = mergeTones(state.toneOverrides, state.customTones).some(tone => tone.id === toneId);
+      if (!valid) return;
+      persistTones({ activeToneId: toneId, toneOverrides: state.toneOverrides, customTones: state.customTones });
+    },
+    saveTone: (draft, editingId) => {
+      const name = draft.name.trim();
+      const summary = draft.summary.trim();
+      const prompt = draft.prompt.trim();
+      if (!name) throw new Error('请填写语气名称。');
+      if (Array.from(name).length > 40) throw new Error('语气名称不能超过 40 个字符。');
+      if (Array.from(prompt).length > 1500) throw new Error('语气提示词不能超过 1500 个字符。');
+      if (editingId !== 'original' && !prompt) throw new Error('请填写语气提示词。');
+      const state = get();
+      const builtin = editingId ? getDefaultTone(editingId) : undefined;
+      if (builtin && editingId) {
+        persistTones({
+          activeToneId: state.activeToneId,
+          toneOverrides: {
+            ...state.toneOverrides,
+            [editingId]: { name, summary: summary || builtin.summary, prompt },
+          },
+          customTones: state.customTones,
+        });
+        return;
+      }
+      if (editingId) {
+        const customTones = state.customTones.map(item => item.id === editingId
+          ? { ...item, name, summary: summary || '自定义语气', prompt }
+          : item);
+        persistTones({ activeToneId: state.activeToneId, toneOverrides: state.toneOverrides, customTones });
+        return;
+      }
+      const created: TonePreset = {
+        id: `tone_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        summary: summary || '自定义语气',
+        prompt,
+        isBuiltin: false,
+      };
+      persistTones({
+        activeToneId: created.id,
+        toneOverrides: state.toneOverrides,
+        customTones: [...state.customTones, created],
+      });
+    },
+    resetBuiltinTone: toneId => {
+      if (!getDefaultTone(toneId)) return;
+      const state = get();
+      const toneOverrides = { ...state.toneOverrides };
+      delete toneOverrides[toneId];
+      persistTones({ activeToneId: state.activeToneId, toneOverrides, customTones: state.customTones });
+    },
+    deleteCustomTone: toneId => {
+      if (getDefaultTone(toneId)) return;
+      const state = get();
+      const customTones = state.customTones.filter(item => item.id !== toneId);
+      const activeToneId = state.activeToneId === toneId ? 'original' : state.activeToneId;
+      persistTones({ activeToneId, toneOverrides: state.toneOverrides, customTones });
     },
     toggleNoteVisibilityForPersona: (personaId, noteId) => {
       const state = get();

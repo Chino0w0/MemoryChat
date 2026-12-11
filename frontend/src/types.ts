@@ -340,6 +340,7 @@ export interface ChatStreamParams {
   emit_synergy_events?: boolean;
   preset_id?: string;
   persona_style?: string;
+  tone_style?: string;
   excluded_note_ids?: string[];
   auto_apply_notes?: boolean;
   attachment_ids?: string[];

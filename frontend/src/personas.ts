@@ -1,6 +1,7 @@
 import type { PresetInfo } from './types';
 
 export const ABOUT_ME_SPACE_ID = 'coding';
+export const BUILTIN_PERSONA_OVERRIDES_KEY = 'memorychat_builtin_persona_overrides_v1';
 
 export type PersonaProfile = {
   id: string;
@@ -12,7 +13,10 @@ export type PersonaProfile = {
   isBuiltin: boolean;
 };
 
-const DEFAULT_PERSONAS: PersonaProfile[] = [
+export type BuiltinPersonaOverride = { name: string; style: string };
+export type BuiltinPersonaOverrides = Record<string, BuiltinPersonaOverride>;
+
+export const DEFAULT_PERSONAS: PersonaProfile[] = [
   {
     id: 'coding-assistant', presetId: 'coding-assistant', name: '理性编程搭档',
     tagline: '讲逻辑，也讲可执行的下一步',
@@ -37,11 +41,54 @@ export const PERSONA_INSPIRATIONS = [
   { name: '轻松损友', style: '用轻松幽默的语气陪我聊；可以善意吐槽，但不要贬低我。' },
 ];
 
-export function mergePersonas(presets: PresetInfo[], spaceId = ABOUT_ME_SPACE_ID): PersonaProfile[] {
+export function getDefaultPersona(id: string): PersonaProfile | undefined {
+  const persona = DEFAULT_PERSONAS.find(item => item.id === id);
+  return persona ? { ...persona } : undefined;
+}
+
+export function readBuiltinPersonaOverrides(): BuiltinPersonaOverrides {
+  if (typeof window === 'undefined') return {};
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(BUILTIN_PERSONA_OVERRIDES_KEY) ?? '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).flatMap(([id, value]) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+      const item = value as Record<string, unknown>;
+      const name = typeof item.name === 'string' ? item.name.trim() : '';
+      const style = typeof item.style === 'string' ? item.style.trim() : '';
+      return name || style ? [[id, { name, style }]] : [];
+    }));
+  } catch { return {}; }
+}
+
+export function writeBuiltinPersonaOverrides(overrides: BuiltinPersonaOverrides): void {
+  try { window.localStorage.setItem(BUILTIN_PERSONA_OVERRIDES_KEY, JSON.stringify(overrides)); } catch { /* in-memory state still works */ }
+}
+
+const LEGACY_BUILTIN_NAMES: Record<string, string> = {
+  'coding-assistant': '代码助手',
+  'code-review': '代码审查',
+};
+
+export function mergePersonas(
+  presets: PresetInfo[],
+  spaceId = ABOUT_ME_SPACE_ID,
+  builtinOverrides: BuiltinPersonaOverrides = {},
+): PersonaProfile[] {
   const scoped = presets.filter(preset => preset.space_id === spaceId);
   const defaults = DEFAULT_PERSONAS.map(persona => {
     const stored = scoped.find(preset => preset.id === persona.presetId);
-    return { ...persona, style: stored?.system_style?.trim() || persona.style };
+    const override = builtinOverrides[persona.id];
+    const storedName = stored?.name?.trim() || '';
+    const customStoredName = storedName && storedName !== LEGACY_BUILTIN_NAMES[persona.id] ? storedName : '';
+    const name = customStoredName || (persona.presetId ? persona.name : override?.name?.trim() || persona.name);
+    const style = stored?.system_style?.trim() || (persona.presetId ? persona.style : override?.style?.trim() || persona.style);
+    const changed = style !== persona.style;
+    return {
+      ...persona, name, style,
+      tagline: changed ? style : persona.tagline,
+      viewpoint: changed ? style : persona.viewpoint,
+    };
   });
   return [...defaults, ...scoped.filter(preset => !defaults.some(persona => persona.id === preset.id)).map(preset => ({
     id: preset.id, presetId: preset.id, name: preset.name,
@@ -50,8 +97,11 @@ export function mergePersonas(presets: PresetInfo[], spaceId = ABOUT_ME_SPACE_ID
   }))];
 }
 
-export function resolveActivePersona(presets: PresetInfo[], activePersonaId: string, spaceId = ABOUT_ME_SPACE_ID): PersonaProfile {
-  const personas = mergePersonas(presets, spaceId);
+export function resolveActivePersona(
+  presets: PresetInfo[], activePersonaId: string, spaceId = ABOUT_ME_SPACE_ID,
+  builtinOverrides: BuiltinPersonaOverrides = {},
+): PersonaProfile {
+  const personas = mergePersonas(presets, spaceId, builtinOverrides);
   return personas.find(persona => persona.id === activePersonaId) ?? personas[0];
 }
 
@@ -82,10 +132,8 @@ export function parseAboutMeMarkdown(raw: string): { heading: string; content: s
     if (title) {
       flush();
       heading = title[1].trim();
-    } else if (heading === undefined && !lines.length && /^\s*#\s+/.test(line)) {
-      // 页面总标题不属于维度正文。
-      continue;
-    } else lines.push(line);
+    } else if (heading === undefined && !lines.length && /^\s*#\s+/.test(line)) continue;
+    else lines.push(line);
   }
   if (fence) throw new Error('有尚未结束的 Markdown 代码块。');
   flush();

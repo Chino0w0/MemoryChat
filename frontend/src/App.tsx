@@ -5,6 +5,7 @@ import { ModelSettings } from './components/ModelSettings';
 import { Sidebar } from './components/Sidebar';
 import { AboutMeReaderModal } from './components/memory/AboutMeReaderModal';
 import { PersonaModal } from './components/memory/PersonaModal';
+import { ToneModal } from './components/memory/ToneModal';
 import { useChatStore } from './store/useChatStore';
 import type { ThemeMode } from './types';
 
@@ -66,6 +67,7 @@ export default function App() {
       <ModelSettings />
       <AboutMeReaderModal />
       <PersonaModal />
+      <ToneModal />
     </div>
   );
 }

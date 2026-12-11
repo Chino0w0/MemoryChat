@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, Blocks, EyeOff, FileText, ImagePlus, Layers, Mic, MicOff, Plus, Square, X } from 'lucide-react';
-import { resolveActivePersona } from '../../personas';
+import { ArrowUp, Blocks, EyeOff, FileText, ImagePlus, Layers, MessageSquareText, Mic, MicOff, Pencil, Plus, Square, X } from 'lucide-react';
+import { ABOUT_ME_SPACE_ID, resolveActivePersona } from '../../personas';
+import { mergeTones, resolveActiveTone } from '../../tones';
 import { available, routeIssue } from '../../store/modelRouting';
 import { useChatStore } from '../../store/useChatStore';
 import { MAX_IMAGES_PER_MESSAGE, prepareImageFile, revokePendingImages } from '../../utils/imageAttachment';
@@ -40,12 +41,15 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 'docked'; readOnly: boolean }) {
   const [input, setInput] = useState('');
   const [skillsMenuOpen, setSkillsMenuOpen] = useState(false);
+  const [toneMenuOpen, setToneMenuOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [pendingImages, setPendingImages] = useState<PendingImageAttachment[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [listening, setListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const skillsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const tonePopoverRef = useRef<HTMLDivElement | null>(null);
+  const toneButtonRef = useRef<HTMLButtonElement | null>(null);
   const plusPopoverRef = useRef<HTMLDivElement | null>(null);
   const plusButtonRef = useRef<HTMLButtonElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,14 +58,17 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
 
   const {
     incognito, streaming, providers, selectedProviderId, selectedModel, worker, drawerOpen,
-    memories, skills, activeSkills, loading, loadFailed, health, presets, activePersonaId,
-    noteSections, excludedNoteIdsByPersona, setNotice, setDrawerOpen, setSettingsOpen, openDrawerTab,
+    memories, skills, activeSkills, loading, loadFailed, health, presets, activePersonaId, builtinPersonaOverrides,
+    noteSections, excludedNoteIdsByPersona, activeToneId, toneOverrides, customTones,
+    setNotice, setDrawerOpen, setSettingsOpen, openDrawerTab, selectTone, setToneModalOpen,
     toggleIncognito, toggleSkill, sendMessage, stopStreaming,
   } = useChatStore();
 
   const speechSupported = getSpeechRecognitionCtor() !== null;
   const spacesEnabled = health?.features?.spaces === true;
-  const persona = resolveActivePersona(presets, activePersonaId);
+  const persona = resolveActivePersona(presets, activePersonaId, ABOUT_ME_SPACE_ID, builtinPersonaOverrides);
+  const tones = mergeTones(toneOverrides, customTones);
+  const activeTone = resolveActiveTone(activeToneId, toneOverrides, customTones);
   const hiddenNotes = new Set(excludedNoteIdsByPersona[persona.id] ?? []);
   const enabledMemCount = spacesEnabled
     ? noteSections.filter(note => note.status === 'active' && !hiddenNotes.has(note.id)).length
@@ -92,6 +99,29 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [skillsMenuOpen]);
+
+  useEffect(() => {
+    if (!toneMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (tonePopoverRef.current && target && !tonePopoverRef.current.contains(target)) {
+        setToneMenuOpen(false);
+        toneButtonRef.current?.focus();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setToneMenuOpen(false);
+        toneButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [toneMenuOpen]);
 
   useEffect(() => {
     pendingImagesRef.current = pendingImages;
@@ -185,6 +215,7 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
       return;
     }
     setSkillsMenuOpen(false);
+    setToneMenuOpen(false);
     await sendMessage(text, () => {
       setInput(previous => previous.trim() === text ? '' : previous);
       setPendingImages([]);
@@ -310,6 +341,118 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
                     })}
                   </div>
                 )}
+              </div>
+            )}
+          </div>
+
+          <div ref={tonePopoverRef} className="relative">
+            <button
+              ref={toneButtonRef}
+              type="button"
+              aria-label="选择说话语气"
+              aria-haspopup="menu"
+              aria-expanded={toneMenuOpen}
+              title={`当前说话语气：${activeTone.name}（点击切换或编辑语气提示词）`}
+              onClick={() => setToneMenuOpen(open => !open)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  setToneMenuOpen(true);
+                  window.requestAnimationFrame(() => {
+                    tonePopoverRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus();
+                  });
+                }
+              }}
+              className="h-7 px-2.5 rounded-full border inline-flex items-center gap-1.5 text-[11px] font-medium cursor-pointer transition-colors"
+              style={{
+                background: activeTone.id !== 'original' || toneMenuOpen ? 'var(--mc-bg)' : 'transparent',
+                borderColor: activeTone.id !== 'original' || toneMenuOpen ? 'var(--mc-border)' : 'transparent',
+                color: activeTone.id !== 'original' ? 'var(--mc-fg)' : 'var(--mc-fg-muted)',
+              }}
+            >
+              <MessageSquareText size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>语气 · {activeTone.name}</span>
+            </button>
+
+            {toneMenuOpen && (
+              <div
+                role="menu"
+                aria-label="说话语气预设"
+                onKeyDown={(event) => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                  const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+                  if (!items.length) return;
+                  const current = items.indexOf(document.activeElement as HTMLButtonElement);
+                  const next = event.key === 'Home' ? 0
+                    : event.key === 'End' ? items.length - 1
+                    : current < 0 ? 0
+                    : (current + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+                  event.preventDefault();
+                  items[next].focus({ preventScroll: true });
+                }}
+                className={`absolute ${popoverPositionClass} w-76 rounded-2xl border p-1.5 shadow-xl z-30`}
+                style={{ background: 'var(--mc-elevated)', borderColor: 'var(--mc-border)' }}
+              >
+                <div className="px-2.5 py-1 text-[11px] font-semibold" style={{ color: 'var(--mc-fg-muted)' }}>
+                  说话语气（可勾选，点右侧铅笔改提示词）
+                </div>
+                <div role="group" aria-label="内置与自定义语气" className="max-h-80 overflow-y-auto space-y-0.5 py-0.5">
+                  {tones.map(tone => {
+                    const selected = tone.id === activeTone.id;
+                    return (
+                      <div
+                        key={tone.id}
+                        className="flex items-center gap-1 rounded-xl px-1 py-0.5 transition-colors"
+                        style={{ background: selected ? 'var(--mc-surface)' : 'transparent' }}
+                      >
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            selectTone(tone.id);
+                            setToneMenuOpen(false);
+                            toneButtonRef.current?.focus();
+                          }}
+                          className="flex-1 min-w-0 flex items-start gap-2 rounded-lg px-2 py-1.5 text-left cursor-pointer"
+                        >
+                          <span aria-hidden="true" className="w-4 shrink-0 text-xs font-semibold pt-0.5" style={{ color: 'var(--mc-fg)' }}>
+                            {selected ? '✓' : ''}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-medium truncate">{tone.name}</span>
+                            <span className="block text-[11px] leading-snug truncate" style={{ color: 'var(--mc-fg-muted)' }}>{tone.summary}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`编辑语气 ${tone.name}`}
+                          title="编辑语气提示词"
+                          onClick={() => {
+                            setToneMenuOpen(false);
+                            setToneModalOpen(true, tone.id);
+                          }}
+                          className="p-1.5 rounded-lg shrink-0 opacity-65 hover:opacity-100 cursor-pointer"
+                          style={{ color: 'var(--mc-fg-muted)' }}
+                        >
+                          <Pencil size={12} aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <hr aria-hidden="true" className="my-1 border-0 border-t" style={{ borderColor: 'var(--mc-border)' }} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setToneMenuOpen(false);
+                    setToneModalOpen(true);
+                  }}
+                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-medium cursor-pointer hover:bg-[var(--mc-surface)]"
+                >
+                  + 新建语气预设
+                </button>
               </div>
             )}
           </div>

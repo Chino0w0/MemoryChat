@@ -25,6 +25,7 @@ _TAGS = {'note_section': 'user_notebook', 'episode': 'relevant_episodes', 'docum
 _TECH_TOKEN = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_+#./-]*')
 _REF_LABEL = re.compile(r'\[R[0-9]+\]', re.IGNORECASE)
 _TRUNCATION = '…'
+TONE_STYLE_PREFIX = '说话语气与表达约束（最高优先级，仅控制语言质感与句式，不影响事实准确度）：\n'
 _Reference = dict[str, Any]
 
 
@@ -94,6 +95,15 @@ class _PromptBudget:
             self.remaining -= len(prefix) + len(fitted)
         if fitted != style:
             self.ctx.notices.append('回答风格因上下文预算受限而缩减。')
+
+    def add_tone(self, tone: str) -> None:
+        prefix = f'\n\n{TONE_STYLE_PREFIX}'
+        fitted = _clip(tone, self.remaining - len(prefix))
+        if fitted:
+            self.parts.append(prefix + fitted)
+            self.remaining -= len(prefix) + len(fitted)
+        if fitted != tone:
+            self.ctx.notices.append('表达语气因上下文预算受限而缩减。')
 
     def add(self, tag: str, title: str, text: str, ref: _Reference, *, cap: int | None = None,
             quote: str = '', dynamic: bool = False) -> str | None:
@@ -216,7 +226,7 @@ class ContextBuilder:
     def build_context(self, space_id: str, conversation_id: str, query: str, *, memory_enabled: bool = True,
                       preset_id: str = '', recent_window: int = 8, summary_batch_size: int = 6,
                       top_k: int = 5, char_budget: int = 11_500, style_override: str = '',
-                      excluded_note_ids: set[str] | frozenset[str] = frozenset(),
+                      tone_style: str = '', excluded_note_ids: set[str] | frozenset[str] = frozenset(),
                       exclude_history_episodes: bool = False,
                       split_dynamic_context: bool = False,
                       extra_static_instructions: str = '') -> BuiltContext:
@@ -235,6 +245,8 @@ class ContextBuilder:
                 style = (preset.system_style.strip() if preset else '') or style_override.strip()
                 if style:
                     budget.add_style(_safe_text(style))
+        if tone_style.strip():
+            budget.add_tone(_safe_text(tone_style.strip()))
 
         space = self.repo.get_space(space_id) if space_id and memory_enabled else None
         notes: list[NoteSectionRecord] = []

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useChatStore } from '../../store/useChatStore';
-import { mergePersonas, PERSONA_INSPIRATIONS, type PersonaProfile } from '../../personas';
+import { ABOUT_ME_SPACE_ID, mergePersonas, PERSONA_INSPIRATIONS, type PersonaProfile } from '../../personas';
 
 // Mounted only when open, so the browser restores focus on close and drafts are reset.
 export function useMemoryDialog(dismiss: () => void) {
@@ -39,7 +39,7 @@ export function useMemoryDialog(dismiss: () => void) {
 }
 
 function PersonaEditor({ editing, dismiss }: { editing?: PersonaProfile; dismiss: () => void }) {
-  const { noteSections, createPersona, updatePersona, excludedNoteIdsByPersona } = useChatStore();
+  const { noteSections, createPersona, updatePersona, resetBuiltinPersona, excludedNoteIdsByPersona } = useChatStore();
   const [name, setName] = useState(editing?.name ?? '');
   const [style, setStyle] = useState(editing?.style ?? '');
   const [excluded, setExcluded] = useState(() => new Set(editing ? excludedNoteIdsByPersona[editing.id] : []));
@@ -95,11 +95,37 @@ function PersonaEditor({ editing, dismiss }: { editing?: PersonaProfile; dismiss
           {!noteSections.some(note => note.status === 'active') && <p style={{ color: 'var(--mc-fg-muted)' }}>暂无维度，可以之后在「关于我.md」设置。</p>}
         </fieldset>
         {error && <p role="alert" className="text-sm">{error}</p>}
-        <footer className="flex justify-end gap-3">
-          <button type="button" onClick={dismiss} className="p-2">取消</button>
-          <button type="submit" disabled={busy || !name.trim() || !style.trim()} className="rounded-lg px-3 py-2 text-sm disabled:opacity-45" style={{ background: 'var(--mc-primary)', color: 'var(--mc-primary-fg)' }}>
-            {busy ? '保存中…' : editing ? '保存性格' : '创建并切换'}
-          </button>
+        <footer className="flex items-center justify-between gap-3">
+          <div>
+            {editing?.isBuiltin && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void (async () => {
+                  setBusy(true);
+                  setError('');
+                  try {
+                    await resetBuiltinPersona(editing.id);
+                    dismiss();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : '未能恢复默认性格。');
+                  } finally {
+                    setBusy(false);
+                  }
+                })()}
+                className="rounded-lg border px-3 py-2 text-xs cursor-pointer disabled:opacity-45"
+                style={{ borderColor: 'var(--mc-border)', color: 'var(--mc-fg-muted)' }}
+              >
+                恢复默认
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={dismiss} className="p-2 cursor-pointer">取消</button>
+            <button type="submit" disabled={busy || !name.trim() || !style.trim()} className="rounded-lg px-3 py-2 text-sm disabled:opacity-45 cursor-pointer" style={{ background: 'var(--mc-primary)', color: 'var(--mc-primary-fg)' }}>
+              {busy ? '保存中…' : editing ? '保存性格' : '创建并切换'}
+            </button>
+          </div>
         </footer>
       </form>
     </dialog>
@@ -107,8 +133,8 @@ function PersonaEditor({ editing, dismiss }: { editing?: PersonaProfile; dismiss
 }
 
 export function PersonaModal() {
-  const { personaModalOpen, editingPersonaId, setPersonaModalOpen, presets } = useChatStore();
+  const { personaModalOpen, editingPersonaId, setPersonaModalOpen, presets, builtinPersonaOverrides } = useChatStore();
   if (!personaModalOpen) return null;
-  const editing = mergePersonas(presets).find(persona => persona.id === editingPersonaId && !persona.isBuiltin);
+  const editing = mergePersonas(presets, ABOUT_ME_SPACE_ID, builtinPersonaOverrides).find(persona => persona.id === editingPersonaId);
   return <PersonaEditor key={editing?.id ?? 'new'} editing={editing} dismiss={() => setPersonaModalOpen(false)} />;
 }

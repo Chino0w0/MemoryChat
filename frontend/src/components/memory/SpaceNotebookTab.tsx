@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { resolveActivePersona } from '../../personas';
+import { ABOUT_ME_SPACE_ID, resolveActivePersona } from '../../personas';
 import { useChatStore } from '../../store/useChatStore';
 import type { NoteSection } from '../../types';
 import { MarkdownRenderer } from '../MarkdownRenderer';
@@ -21,9 +21,9 @@ export function formatAboutMeMarkdown(sections: NoteSection[]): string {
 }
 
 export function AboutMeSections() {
-  const { noteSections, presets, activePersonaId, excludedNoteIdsByPersona, highlightedNoteId,
-    spaceLoading, toggleNoteVisibilityForPersona, undoNoteSection } = useChatStore();
-  const persona = resolveActivePersona(presets, activePersonaId);
+  const { noteSections, presets, activePersonaId, builtinPersonaOverrides, excludedNoteIdsByPersona, highlightedNoteId,
+    spaceLoading, toggleNoteVisibilityForPersona, undoNoteSection, setAboutMeReaderOpen, setPersonaModalOpen } = useChatStore();
+  const persona = resolveActivePersona(presets, activePersonaId, ABOUT_ME_SPACE_ID, builtinPersonaOverrides);
   const hidden = new Set(excludedNoteIdsByPersona[persona.id] ?? []);
   const active = noteSections.filter(note => note.status === 'active');
   const highlight = useRef<HTMLElement | null>(null);
@@ -46,7 +46,16 @@ export function AboutMeSections() {
 
   return <div className="space-y-3">
     <div className="rounded-lg border p-3 space-y-1" style={{ borderColor: 'var(--mc-border)', background: 'var(--mc-surface)' }}>
-      <h3 className="text-sm font-semibold">{persona.name}的看法</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{persona.name}的看法</h3>
+        <button
+          type="button"
+          onClick={() => { setAboutMeReaderOpen(false); setPersonaModalOpen(true, persona.id); }}
+          className="text-xs underline cursor-pointer shrink-0"
+        >
+          编辑此性格
+        </button>
+      </div>
       <p className="text-xs leading-relaxed break-words" style={{ color: 'var(--mc-fg-muted)' }}>{persona.viewpoint}</p>
     </div>
     {error && <p role="alert">{error}</p>}

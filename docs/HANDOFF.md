@@ -1,7 +1,7 @@
 # MemoryChat 交付与维护交接文档（HANDOFF）
 
 > 更新时间：2026-12-11
-> 当前状态：**课设全功能端到端跑通 + 65+ 轮真机多模态养号与性格编辑/维度隔离盲测通过 + 双模型（主审 + Astra）交叉审查 P1 全面收口 + Gemini 风格多模态图片对话上线与深层隔离加固 + 404 项自动化测试全绿**。
+> 当前状态：**课设全功能端到端跑通 + 65+ 轮真机多模态养号与性格编辑/维度隔离盲测通过 + 全性格可编辑与 6 种「去 AI 味」可编辑语气预设上线并实机验证 + 408 项自动化测试全绿**。
 
 ---
 
@@ -47,12 +47,12 @@
 
 | 验证项 | 命令 | 结果 |
 |---|---|---|
-| 后端全量测试（含万级向量性能红线、多模态附件链路与性格维度深层隔离） | `cd backend && python -B -m pytest tests -q` | **317 passed, 0 failed** |
+| 后端全量测试（含万级向量性能红线、多模态附件链路、语气注入与性格维度深层隔离） | `cd backend && python -B -m pytest tests -q` | **318 passed, 0 failed** |
 | 前端 TypeScript 类型检查 | `cd frontend && npx tsc --noEmit` | **0 errors** |
-| 前端组件与生命周期单测 | `cd frontend && npx vitest run` | **8 files, 78 passed** |
+| 前端组件与生命周期单测 | `cd frontend && npx vitest run` | **9 files, 81 passed** |
 | 前端生产构建 | `cd frontend && npm run build` | **0 errors** |
 | 离线评测边界测试 | `python -B -m unittest discover -s ml_experiments/tests -v` | **9 passed** |
-| 真机多模态图片对话 + 性格编辑与维度隔离 A/B 盲测验收 | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **16+ 轮图文养号与 5 轮修后 A/B 盲测 0/26 禁词泄漏、灯箱与侧栏交互打磨全通过，0 报错** |
+| 真机多模态 + 性格编辑/维度隔离 + 6 种语气同题盲测验收 | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **维度隔离 0/26 禁词泄漏、原味→活人口语 AI 模板味 16→0 命中、浏览器 7/7 视觉验收 0 报错** |
 
 ---
 
@@ -69,3 +69,4 @@
 - **P1 审计收口**：新增 SQLite 15s `busy_timeout`、滚动摘要 `3200` 字上限与写事务原子游标 CAS、`OrganizerQueue` 重试透传 `auto_apply_notes`、`GateService` 混合第三人称显式记住自述子句优先放行、归档旧 `scripts/` 至 `archive/lab_scripts/`、前端 `note_count` 同步与文档 2MB 拦截。
 - **独立多模态附件存储**：图片二进制与元数据隔离存放于 `backend/data/attachments/`（独立 `attachments.db`，主库 `memorychat.db` 保持 `schema v3` 不变）；支持 `+` 菜单（上传图片 + 跳转参考资料）、粘贴/拖拽、Gemini 风格右对齐图卡、原生 `<dialog closedby="any">` 灯箱、纯文本模型优雅中文提示与删会话级联清理。
 - **性格维度深层隔离与实机 UX 打磨**：在真机 A/B 盲测中定位并修复 `ContextBuilder` 跨会话 `episodes` 绕过 `excluded_note_ids` 的泄漏漏洞（启用维度屏蔽时收紧经历召回至本会话、过滤被屏蔽笔记的 `source_episode_id` 并注入显式隔离约束）；补齐混合第三人称显式记住仅写入自述子句、压缩多模态过往片段保留 `[附 N 张图片]` 标记、性格弹窗维度列表拉高、图片悬浮文件名提示、侧栏焦点叠字修复与会话删除内联二次确认。
+- **全性格可编辑 + 独立可勾选/可编辑「去 AI 味」语气预设**：解除前 3 个内置性格编辑锁（数据库内置项直写 `PATCH /api/presets/{id}`，虚拟内置项本地持久化并支持一键「恢复默认」），并在侧栏与「关于我.md」阅读器均提供明显编辑入口；后端新增 `ChatStreamRequest.tone_style` 注入稳定系统前缀（与性格正交叠加、原味零注入、支持无痕模式、不破坏 KV 缓存）；前端新增 `tones.ts`、`ToneModal.tsx` 与输入区「语气」菜单（原味 + 5 种经 DeepSeek 实测精调的去 AI 味语气，均支持勾选、改提示词、恢复默认与新建自定义语气）。

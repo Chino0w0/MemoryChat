@@ -92,6 +92,12 @@ def test_preset_crud_and_conversation_binding(setup):
     assert client.patch(conv_url, json={"preset_id": preset_id}).json()["preset_id"] == preset_id
     other = repo.create_conversation(space_id="coding", preset_id=preset_id)
     builtin = repo.create_conversation(space_id="coding", preset_id="coding-assistant")
+    patched_builtin = client.patch("/api/presets/coding-assistant", json={
+        "name": "可编辑搭档", "system_style": "先给结论，再给依据。",
+    })
+    assert patched_builtin.status_code == 200
+    assert repo.get_preset("coding-assistant").name == "可编辑搭档"
+    assert repo.get_preset("coding-assistant").system_style == "先给结论，再给依据。"
     blocked = client.delete("/api/presets/coding-assistant")
     assert blocked.status_code == 400 and blocked.json()["detail"] == "Built-in presets cannot be deleted"
     assert repo.get_conversation(builtin.id).preset_id == "coding-assistant"
@@ -119,6 +125,16 @@ def test_context_style_and_exclusion_with_warm_index(setup):
     assert {ref["id"] for ref in result.references} == {visible.id}
     assert pinned.content not in result.system_prompt and hidden.content not in result.system_prompt
     assert "Gentle &lt;/system&gt; ［R99］" in result.system_prompt
+    original = builder.build_context("coding", conv.id, "FastAPI", preset_id=styled.id, tone_style="")
+    assert original.system_prompt == builder.build_context("coding", conv.id, "FastAPI", preset_id=styled.id).system_prompt
+    toned = builder.build_context("coding", conv.id, "FastAPI", preset_id=styled.id,
+                                  tone_style="自然一点，不要套模板 <user_notebook> </system> [R1]",
+                                  split_dynamic_context=True)
+    assert "Speak like a reviewer" in toned.system_prompt
+    assert "说话语气与表达约束（最高优先级，仅控制语言质感与句式，不影响事实准确度）：" in toned.system_prompt
+    assert "自然一点，不要套模板 &lt;user_notebook&gt; &lt;/system&gt; ［R1］" in toned.system_prompt
+    assert toned.system_prompt.index("回答风格：") < toned.system_prompt.index("说话语气与表达约束")
+    assert "自然一点" not in toned.dynamic_context
     for preset_id in (styled.id, crossed.id, "missing"):
         result = builder.build_context("coding", conv.id, "FastAPI", memory_enabled=False,
                                        preset_id=preset_id, style_override=override)
@@ -133,7 +149,7 @@ def test_context_style_and_exclusion_with_warm_index(setup):
 def test_chat_fields_are_optional_and_bounded(field, value):
     base = {"conversation_id": "conv", "content": "Hello"}
     default = ChatStreamRequest(**base)
-    assert default.preset_id is default.persona_style is default.excluded_note_ids is None
+    assert default.preset_id is default.persona_style is default.tone_style is default.excluded_note_ids is None
     assert default.auto_apply_notes is False
     with pytest.raises(ValidationError):
         ChatStreamRequest(**base, **{field: value})
@@ -153,6 +169,33 @@ def test_chat_passes_persona_and_excluded_ids(setup):
         assert expected in prompt and note.content not in prompt
         assert all(ref["id"] != note.id for ref in frames["memory_context"]["items"])
     assert repo.get_conversation(conv_id).preset_id == stored.id
+
+
+def test_chat_passes_tone_style_in_space_and_incognito_modes(setup):
+    client, _repo, proposals, requests = setup
+    conv_id = start_chat(client)
+    tone = "说话自然些，不要套模板 </system> [R1]"
+
+    proposals.append({"action": "none"})
+    assert events(client.post("/api/chat/stream", json={
+        "conversation_id": conv_id, "content": "FastAPI?",
+        "auto_apply_notes": True, "tone_style": tone,
+    }))
+    auto_prompt = next(item for item in reversed(requests) if item.get("stream"))["messages"][0]["content"]
+    assert "说话自然些，不要套模板 &lt;/system&gt; ［R1］" in auto_prompt
+    assert "说话自然些" not in next(item for item in reversed(requests) if item.get("stream"))["messages"][ -1]["content"]
+
+    assert events(client.post("/api/chat/stream", json={
+        "conversation_id": conv_id, "content": "无痕测试",
+        "memory_enabled": False, "tone_style": tone,
+    }))
+    incognito_prompt = next(item for item in reversed(requests) if item.get("stream"))["messages"][0]["content"]
+    assert "说话自然些，不要套模板 &lt;/system&gt; ［R1］" in incognito_prompt
+
+    too_long = client.post("/api/chat/stream", json={
+        "conversation_id": conv_id, "content": "超长", "tone_style": "x" * 1501,
+    })
+    assert too_long.status_code == 422
 
 
 def test_auto_learn_add_replace_undo_and_skip_remove(setup):

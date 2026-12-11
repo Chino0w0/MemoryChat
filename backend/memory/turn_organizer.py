@@ -20,6 +20,7 @@ MAX_BATCH_SIZE = 4
 ROUTE_UNAVAILABLE = '原整理模型不可用，请检查原服务商、模型与地址设置。'
 _DONE = {'verbatim', 'compressed'}
 _MAX_CHARS = 8000
+_MAX_SUMMARY_CHARS = 3200
 # Reserve room in the approximate 4096-token window for instructions and output.
 _INPUT_TOKENS = 3200
 _REMEMBER_PREFIX = re.compile(r'^\s*(?:(?:请)?(?:帮我)?记住)\s*[:：]\s*')
@@ -551,10 +552,11 @@ class TurnOrganizer:
         parts = [line for line in (previous.summary_text.split('\n\n') if previous else []) if line.strip()]
         parts.extend(f'{ep.title}: {ep.content}'.strip() for ep, _ in selected)
         # Retain whole recent experiences, dropping older blocks before truncating text.
-        while len(parts) > 1 and sum(map(len, parts)) + 2 * (len(parts) - 1) > _MAX_CHARS:
+        while len(parts) > 1 and sum(map(len, parts)) + 2 * (len(parts) - 1) > _MAX_SUMMARY_CHARS:
             parts.pop(0)
         if (self.repo.get_summary(conversation_id) != previous
                 or any(not self._active(ep) or not self._documents_enabled(msg, conv.space_id) for ep, msg in selected)):
             return None
-        return self.repo.upsert_summary(conversation_id, '\n\n'.join(parts)[:_MAX_CHARS],
-                                        previous.key_topics if previous else None, selected[-1][1].id, trusted=True)
+        return self.repo.upsert_summary(conversation_id, '\n\n'.join(parts)[:_MAX_SUMMARY_CHARS],
+                                        previous.key_topics if previous else None, selected[-1][1].id, trusted=True,
+                                        expected_covered_until=cursor)

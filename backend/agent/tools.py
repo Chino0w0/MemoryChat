@@ -94,7 +94,33 @@ def build_default_tool_registry(
         except (TypeError, ValueError):
             limit = 5
 
+        conv = repo.get_conversation(ctx.conversation_id) if ctx.conversation_id else None
+        space = repo.get_space(conv.space_id) if conv and conv.space_id else None
+
         injectable = repo.list_injectable_memories(include_blob=True)
+        trusted_summaries = repo.list_trusted_summaries(include_blob=True)
+        if space is not None and conv is not None:
+            source_ids = {m.source_message_id for m in injectable if m.source_message_id}
+            source_messages = repo.get_messages_by_ids(source_ids) if source_ids else {}
+            if not space.allow_cross_session_recall:
+                injectable = [m for m in injectable
+                              if m.source_message_id in source_messages
+                              and source_messages[m.source_message_id].conversation_id == conv.id]
+                trusted_summaries = [s for s in trusted_summaries if s.conversation_id == conv.id]
+            else:
+                injectable = [m for m in injectable
+                              if m.source_message_id is None
+                              or (m.source_message_id in source_messages
+                                  and (source_conv := repo.get_conversation(
+                                      source_messages[m.source_message_id].conversation_id
+                                  )) is not None
+                                  and source_conv.space_id == conv.space_id)]
+                summary_conv_ids = {s.conversation_id for s in trusted_summaries}
+                summary_convs = {c.id: c for c in repo.list_conversations() if c.id in summary_conv_ids}
+                trusted_summaries = [s for s in trusted_summaries
+                                     if (summary_conv := summary_convs.get(s.conversation_id)) is not None
+                                     and summary_conv.space_id == conv.space_id]
+
         hits = embedder.retrieve(query=query, memories=injectable, top_k=limit, threshold=0.10)
         items = [
             {
@@ -110,7 +136,7 @@ def build_default_tool_registry(
         summaries = [
             {'conversation_id': s.conversation_id, 'summary_text': escape_prompt_boundaries(s.summary_text),
              'key_topics': [escape_prompt_boundaries(t) for t in s.key_topics], 'score': score}
-            for s, score in related_summaries(embedder, repo.list_trusted_summaries(include_blob=True), query, 0.10)
+            for s, score in related_summaries(embedder, trusted_summaries, query, 0.10)
         ]
 
         return {"ok": True, "count": len(items), "items": items, "summaries": summaries}

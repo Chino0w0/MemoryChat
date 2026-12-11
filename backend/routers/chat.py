@@ -320,6 +320,7 @@ def build_chat_router(
                         "model": model,
                         "protocol": provider_cfg.protocol,
                         "base_url": provider_cfg.base_url,
+                        "auto_apply_notes": "true" if req.auto_apply_notes else "false",
                     },
                 }
 
@@ -543,7 +544,7 @@ def build_chat_router(
                         user_content=req.content,
                         active_skills=active_skills,
                         tool_context=tool_ctx,
-                        disable_legacy_memory_tools=auto_mode,
+                        disable_legacy_memory_tools=auto_mode or (space is not None and not space.allow_cross_session_recall),
                         dynamic_user_context=dynamic_user_context,
                     ):
                         if step.kind == "tool_call" and step.tool_call is not None:

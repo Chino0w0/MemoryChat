@@ -47,6 +47,16 @@ def _candidate_bases(safe_base: str) -> list[str]:
     return [safe_base]
 
 
+def _has_image_url_parts(messages: list[dict[str, Any]]) -> bool:
+    return any(
+        isinstance(message.get("content"), list)
+        and any(isinstance(part, dict) and part.get("type") == "image_url"
+                for part in message["content"])
+        for message in messages
+        if isinstance(message, dict)
+    )
+
+
 def _should_retry_v1(response: httpx.Response) -> bool:
     """Only retry /v1 when a bare-origin endpoint clearly missed the OpenAI /v1 route.
 
@@ -243,16 +253,21 @@ class MultiProviderClient:
                     with client.stream("POST", url, headers=self._headers(cfg.api_key), json=payload) as resp:
                         if has_next and _should_retry_v1(resp):
                             continue
-                        if tools and resp.status_code in {400, 422}:
+                        has_images = _has_image_url_parts(messages)
+                        if resp.status_code in {400, 422} and (tools or has_images):
                             # 只看小段错误说明，不在日志/前端展示供应商回显的提示词。
                             pieces = bytearray()
                             for piece in resp.iter_bytes(chunk_size=2048):
                                 pieces.extend(piece)
                                 if len(pieces) >= 16384:
                                     break
+                            raw_error = bytes(pieces)
+                            safe_error = redact_secrets(
+                                raw_error.decode("utf-8", errors="replace"), [key]
+                            )
                             try:
-                                err = json.loads(pieces).get('error', {})
-                            except (ValueError, AttributeError):
+                                err = json.loads(raw_error).get('error', {})
+                            except (ValueError, AttributeError, TypeError):
                                 err = {}
                             if isinstance(err, dict):
                                 reason = str(err.get('message', '')).lower()
@@ -261,6 +276,17 @@ class MultiProviderClient:
                                 if explicit or any(x in reason for x in ('does not support tools', 'tool use is not supported',
                                                                          'function calling is not supported')):
                                     raise _ToolsUnsupported()
+                            if has_images:
+                                vision_text = f"{reason if isinstance(err, dict) else ''}\n{safe_error.lower()}"
+                                vision_keywords = (
+                                    'image_url', 'does not support image', 'vision', 'multimodal',
+                                    'unknown variant', 'expected a string', 'content must be a string',
+                                    'image input',
+                                )
+                                if any(keyword in vision_text for keyword in vision_keywords):
+                                    raise LLMProviderError(
+                                        "当前所选模型不支持图片输入，请切换到支持视觉/多模态的模型。"
+                                    )
                         resp.raise_for_status()
                         content_type = (resp.headers.get("content-type") or "").lower()
 

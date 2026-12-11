@@ -385,6 +385,10 @@ class TurnOrganizer:
                        explicit_remember: bool, before_request: Callable[[], None] | None, *,
                        auto_apply_notes: bool = False) -> OrganizeOutcome:
         ep, user = turn.episode, turn.user.content
+        if not user.strip():
+            # Pure-image turns remain searchable as completed episodes, but an empty
+            # user text must never reach GateService or update the personal notes.
+            return OrganizeOutcome(ep)
         current_docs_ok = self._documents_enabled(turn.assistant, ep.space_id)
         previous_docs_ok = self._documents_enabled(turn.previous, ep.space_id)
         # Classify against the actual antecedent so a withdrawn one cannot silently turn a

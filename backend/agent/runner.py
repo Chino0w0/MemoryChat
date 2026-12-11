@@ -99,6 +99,7 @@ class AgentRunner:
         tool_context: ToolExecutionContext | None = None,
         disable_legacy_memory_tools: bool = False,
         dynamic_user_context: str = "",
+        user_image_data_urls: list[str] | None = None,
     ) -> Iterator[AgentStreamEvent]:
         final_sys = self.build_augmented_system_prompt(system_prompt, active_skills=active_skills)
         ctx = tool_context or ToolExecutionContext()
@@ -117,7 +118,16 @@ class AgentRunner:
             )
         messages: list[dict[str, Any]] = [{"role": "system", "content": final_sys}]
         messages.extend(history)
-        messages.append({"role": "user", "content": live_user_content})
+        if user_image_data_urls:
+            text_part = live_user_content if live_user_content.strip() else "请结合图片回答。"
+            user_payload: list[dict[str, Any]] = [{"type": "text", "text": text_part}]
+            user_payload.extend(
+                {"type": "image_url", "image_url": {"url": url}}
+                for url in user_image_data_urls
+            )
+            messages.append({"role": "user", "content": user_payload})
+        else:
+            messages.append({"role": "user", "content": live_user_content})
 
         tool_schemas = self.tools.list_schemas()
         if not ctx.memory_enabled or disable_legacy_memory_tools:

@@ -68,5 +68,6 @@ def build_api_router(
         context_builder=context_builder,
         turn_organizer=turn_organizer,
         organizer_queue=organizer_queue,
+        attachment_store=attachment_store,
     ))
     return router

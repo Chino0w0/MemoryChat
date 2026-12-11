@@ -15,6 +15,7 @@ from agent.runner import AgentRunner
 from agent.skills import SkillLoader
 from agent.tools import ToolRegistry
 from contracts import EpisodeRecord, ProviderConfig, ToolCallEvent, ToolExecutionContext
+from db.attachments_store import AttachmentStore
 from db.repository import PrivacySchemaError, Repository
 from jobs.organizer_queue import OrganizerQueue
 from llm.provider import normalize_base_url
@@ -85,6 +86,47 @@ def _merge_space_and_legacy_context(
     return "\n\n".join(part for part in parts if part), refs
 
 
+def _annotate_image_history(
+    repo: Repository,
+    conversation_id: str,
+    memory_enabled: bool,
+    history: list[dict[str, Any]],
+    attachment_store: AttachmentStore | None,
+) -> list[dict[str, Any]]:
+    if not history or attachment_store is None:
+        return history
+    attachments_by_message = attachment_store.list_for_conversation(conversation_id)
+    if not attachments_by_message:
+        return history
+    messages = [
+        message for message in repo.list_messages(conversation_id)
+        if message.role in {"user", "assistant"}
+        and message.delivery_status == "complete"
+        and message.memory_allowed is memory_enabled
+    ]
+    annotated: list[dict[str, Any]] = []
+    cursor = 0
+    for item in history:
+        current = None
+        for index in range(cursor, len(messages)):
+            candidate = messages[index]
+            if candidate.role != item.get("role"):
+                continue
+            content = str(item.get("content") or "")
+            if candidate.content == content or (content and candidate.content.startswith(content)):
+                current = candidate
+                cursor = index + 1
+                break
+        updated = dict(item)
+        if current is not None and current.role == "user":
+            count = len(attachments_by_message.get(current.id, []))
+            marker = f"[用户附带了 {count} 张图片]"
+            if count and marker not in str(updated.get("content") or ""):
+                updated["content"] = f"{updated.get('content', '')} {marker}".strip()
+        annotated.append(updated)
+    return annotated
+
+
 def build_chat_router(
     repo: Repository,
     pipeline: MemoryPipeline,
@@ -96,6 +138,7 @@ def build_chat_router(
     context_builder: ContextBuilder | None = None,
     turn_organizer: TurnOrganizer | None = None,
     organizer_queue: OrganizerQueue | None = None,
+    attachment_store: AttachmentStore | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -116,6 +159,22 @@ def build_chat_router(
         conv = repo.get_conversation(req.conversation_id)
         if not conv:
             raise HTTPException(status_code=404, detail="Conversation not found")
+
+        user_image_data_urls: list[str] = []
+        if req.attachment_ids:
+            if attachment_store is None:
+                raise HTTPException(status_code=400, detail="当前服务未启用图片附件。")
+            try:
+                attachment_records = attachment_store.validate_for_conversation(
+                    req.attachment_ids, conv.id
+                )
+                for record in attachment_records:
+                    data_url = attachment_store.to_data_url(record.id)
+                    if data_url is None:
+                        raise ValueError("附件文件不可读。")
+                    user_image_data_urls.append(data_url)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="附件不存在或不属于当前会话。") from None
 
         provider_id = (req.provider_id or "").strip() or conv.active_provider_id
         if not provider_id:
@@ -248,6 +307,9 @@ def build_chat_router(
             retrieval_mode = "none" if not mem_enabled else "legacy"
             retrieval_latency_ms = 0.0
 
+        history = _annotate_image_history(
+            repo, conv.id, mem_enabled, history, attachment_store
+        )
         needs_title = mem_enabled and not history and conv.title == "新对话"
         turn_id = uuid4().hex
         user = repo.add_message(
@@ -258,6 +320,16 @@ def build_chat_router(
             turn_id=turn_id,
             delivery_status="pending",
         )
+        if req.attachment_ids:
+            try:
+                attachment_store.bind_to_message(
+                    req.attachment_ids,
+                    conversation_id=conv.id,
+                    message_id=user.id,
+                )
+            except Exception:
+                repo.finish_turn(conv.id, turn_id, "failed")
+                raise HTTPException(status_code=400, detail="附件不存在或不属于当前会话。") from None
         tool_ctx = ToolExecutionContext(
             conversation_id=conv.id,
             memory_enabled=mem_enabled,
@@ -309,11 +381,18 @@ def build_chat_router(
                 episode_status = "pending"
                 if not req.emit_synergy_events and len(req.content) + len(assistant_text) <= 700:
                     episode_status = "verbatim"
-                raw_title = " ".join(req.content.split())
+                att_count = len(req.attachment_ids)
+                user_ep_text = (
+                    f"{req.content} [附 {att_count} 张图片]" if req.content
+                    else f"[附 {att_count} 张图片]"
+                ) if att_count else req.content
+                raw_title = " ".join(req.content.split()) or (
+                    f"图片对话（{att_count}张）" if att_count else ""
+                )
                 episode_title = (raw_title[:60] + "…") if len(raw_title) > 60 else (raw_title or "完成的一轮")
                 episode_payload = {
                     "title": episode_title,
-                    "content": f"用户：{req.content}\n助手：{assistant_text}",
+                    "content": f"用户：{user_ep_text}\n助手：{assistant_text}",
                     "status": episode_status,
                     "model_binding": {
                         "provider_id": provider_cfg.id,
@@ -347,7 +426,7 @@ def build_chat_router(
                 return
             title_pending = False
             try:
-                repo.set_automatic_title(conv.id, req.content[:20])
+                repo.set_automatic_title(conv.id, req.content[:20] if req.content else "图片对话")
             except Exception:
                 # 标题是辅助元数据，不得掩盖已提交正文的 done 或阻止整理。
                 log.warning("Could not set automatic title for turn %s", turn_id)
@@ -546,6 +625,7 @@ def build_chat_router(
                         tool_context=tool_ctx,
                         disable_legacy_memory_tools=auto_mode or (space is not None and not space.allow_cross_session_recall),
                         dynamic_user_context=dynamic_user_context,
+                        user_image_data_urls=user_image_data_urls,
                     ):
                         if step.kind == "tool_call" and step.tool_call is not None:
                             call = step.tool_call

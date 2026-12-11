@@ -515,3 +515,25 @@ def test_finish_rolls_back_source_candidate_and_target_together(tmp_path):
     assert repo.get_injectable_memory(old.id) and repo.get_memory(old.id).replaced_by_id is None
     assert repo.finish_turn(conv.id, "t", "cancelled") == 1
     assert repo.get_injectable_memory(old.id) and repo.get_published_memory(new.id) is None
+
+
+def test_connection_sets_busy_timeout(tmp_path):
+    repo = Repository(tmp_path / "busy.db")
+    repo.init_db()
+    with repo._connect() as conn:
+        assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 15000
+
+
+def test_upsert_summary_rejects_stale_expected_cursor(tmp_path):
+    repo = Repository(tmp_path / "cas.db")
+    repo.init_db()
+    conv = repo.create_conversation(title="CAS")
+    m1 = repo.add_message(conv.id, "assistant", "a1")
+    m2 = repo.add_message(conv.id, "assistant", "a2")
+    first = repo.upsert_summary(conv.id, "v1", covered_until_msg_id=m1.id, trusted=True, expected_covered_until=None)
+    assert first is not None and first.covered_until_msg_id == m1.id
+    second = repo.upsert_summary(conv.id, "v2", covered_until_msg_id=m2.id, trusted=True, expected_covered_until=m1.id)
+    assert second is not None and second.covered_until_msg_id == m2.id
+    stale = repo.upsert_summary(conv.id, "stale", covered_until_msg_id=m1.id, trusted=True, expected_covered_until=None)
+    assert stale is None
+    assert repo.get_summary(conv.id).summary_text == "v2"

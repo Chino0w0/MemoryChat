@@ -96,8 +96,9 @@ class SQLiteConnection:
     def _connect(self, *, write: bool = False, initialize: bool = False) -> Iterator[sqlite3.Connection]:
         mode = "rwc" if initialize else "rw" if write else "ro"
         uri = self.db_path.resolve().as_uri() + f"?mode={mode}"
-        with closing(sqlite3.connect(uri, uri=True)) as conn, conn:
+        with closing(sqlite3.connect(uri, uri=True, timeout=15.0)) as conn, conn:
             conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 15000")
             conn.execute("PRAGMA foreign_keys = ON")
             if write:
                 # 格式检查、业务前置条件和实际写入使用同一写事务。

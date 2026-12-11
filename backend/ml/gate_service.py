@@ -349,6 +349,20 @@ class GateService:
                 subject = _SUBJECT_RE.search(part)
                 if (subject and subject.lastgroup == "self") or is_self_reaction_only(part):
                     clauses.append(part.strip())
+            if (explicit_remember or _EXPLICIT_RE.search(text)) and clauses:
+                remember_prefix = re.compile(
+                    r"^\s*(?:请记住|帮我记住|记住|记下来|记一下|记到笔记里|remember)\s*[:：,，]?\s*",
+                    re.IGNORECASE,
+                )
+                valid = [remember_prefix.sub("", clause).strip() for clause in clauses]
+                valid = [clause for clause in valid if len(clause) >= 2]
+                if valid:
+                    return finish(GateDecisionTrace(
+                        model_name="explicit-rule", label="profile", confidence=1.0,
+                        probs={"skip": 0.0, "profile": 1.0, "episodic": 0.0}, latency_ms=0.0,
+                        bypassed=True, used_context=False, skipped_llm_call=False,
+                        triggered_clause="，".join(valid)[:120],
+                    ))
             result, selected = score_clauses(clauses) if classifier is not None else (_skip_result(), "")
             return finish(self._result_trace(backend, result, clause=selected))
 

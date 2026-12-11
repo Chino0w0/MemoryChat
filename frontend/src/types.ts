@@ -260,6 +260,31 @@ export interface HealthResponse {
 
 export type NoteUpdateNotice = { note: NoteSection; undone?: boolean };
 
+export interface MessageAttachment {
+  id: string;
+  conversation_id?: string;
+  message_id?: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  width: number;
+  height: number;
+  url: string;
+  created_at?: string;
+}
+
+export interface PendingImageAttachment {
+  localId: string;
+  file: File;
+  filename: string;
+  mimeType: string;
+  previewUrl: string;
+  dataBase64: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
@@ -282,6 +307,7 @@ export interface ChatMessage {
   retrieval_latency_ms?: number;
   space_id?: string;
   created_at?: string;
+  attachments?: MessageAttachment[];
 }
 
 export interface SessionSummary {
@@ -316,6 +342,7 @@ export interface ChatStreamParams {
   persona_style?: string;
   excluded_note_ids?: string[];
   auto_apply_notes?: boolean;
+  attachment_ids?: string[];
 }
 
 export interface ChatStreamDonePayload {

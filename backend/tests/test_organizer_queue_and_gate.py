@@ -563,3 +563,60 @@ def test_oversized_compressed_episode_is_clipped_instead_of_failed(setup, monkey
     assert outcome.episode is not None
     assert outcome.episode.status == 'compressed'
     assert len(outcome.episode.content) == 1200 and outcome.episode.content.endswith('…')
+
+
+def test_maybe_roll_summary_caps_at_3200_chars(setup):
+    repo, _caller, organizer, provider = setup
+    conv = repo.create_conversation()
+    for i in range(14):
+        pair(repo, conv, f'第 {i} 轮工程讨论 ' + ('A' * 260), '已整理结论 ' + ('B' * 260), status='verbatim')
+    for _ in range(3):
+        organizer.maybe_roll_summary(conv.id, provider, 'small', recent_window=4, batch_size=4)
+    summary = repo.get_summary(conv.id)
+    assert summary is not None and len(summary.summary_text) <= 3200
+
+
+def test_organizer_queue_retry_preserves_auto_apply_notes(setup):
+    from jobs.organizer_queue import OrganizerQueue
+
+    repo, caller, organizer, provider = setup
+    conv = repo.create_conversation()
+    quote = '我习惯用 pytest 做后端测试'
+    ep = pair(
+        repo, conv, quote, '明白。', status='pending',
+        binding={
+            'provider_id': provider.id, 'model': 'small',
+            'protocol': provider.protocol, 'base_url': provider.base_url,
+            'auto_apply_notes': 'true',
+        },
+    )
+    claimed = repo.claim_episode_for_processing(ep.id)
+    assert claimed is not None
+    repo.mark_episode_failed(ep.id, 'temporary failure', expected_updated_at=claimed.updated_at)
+    retried = repo.retry_episode(ep.id)
+    assert retried is not None and retried.status == 'pending'
+    caller.on_notes = lambda _: proposal('add', quote=quote, content='长期偏好使用 pytest 做后端测试。')
+    queue = OrganizerQueue(repo, organizer, auto_organize=False)
+    queue.start()
+    try:
+        assert queue.enqueue_space(conv.space_id) == 1
+        wait_for(lambda: not queue.has_active_jobs())
+    finally:
+        queue.close()
+    assert any('pytest' in note.content for note in repo.list_note_sections(conv.space_id))
+    assert repo.list_suggestions(conv.space_id) == []
+
+
+def test_gate_service_explicit_remember_with_mixed_third_person_and_pure_third_person():
+    from ml.gate_service import GateService
+
+    gate = GateService(lr_gate=None, rbt3_checkpoint=None, use_default_lr=False)
+    mixed = gate.evaluate('请记住我有个室友叫小王，我平时写 Python')
+    assert mixed.bypassed is True and mixed.label == 'profile'
+    assert 'Python' in mixed.triggered_clause and '小王' not in mixed.triggered_clause
+
+    pure_third = gate.evaluate('请记住我室友喜欢用 Java')
+    assert pure_third.label == 'skip' and pure_third.bypassed is False
+
+    self_reaction = gate.evaluate('请记住我讨厌别人打断我说话')
+    assert self_reaction.bypassed is True and self_reaction.label == 'profile'

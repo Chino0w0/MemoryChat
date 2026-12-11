@@ -169,3 +169,32 @@ dialog { margin: auto; max-height: min(90dvh, 850px); overflow-y: auto; }
 .mc-fold[open] > summary::before { transform: rotate(90deg); }
 .mc-settings-actions { background: var(--mc-elevated); }
 
+.mc-lightbox {
+  max-width: none;
+  width: 100vw;
+  max-height: none;
+  height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: hidden;
+  color: #fff;
+}
+
+dialog.mc-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.mc-lightbox:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.mc-lightbox::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(8px);
+}

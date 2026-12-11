@@ -22,6 +22,10 @@ MemoryChat 将云端/本地大模型的对话能力与本机私有长期记忆�
 - **KV 前缀缓存与后端热缓存优化**：
   - 稳定系统前缀（基础指令 + 技能清单 + 人设 + `关于我.md` + 滚动摘要）与每轮动态召回（`<turn_recall>` 后置）彻底分离，在 DeepSeek 实机多轮对话中将 KV Prefix Cache 命中率从 **0.0% 提升至 97.72%**。
   - `关于我.md` 按 `note_revision` 进程内热缓存 + BGE 查询向量 LRU 缓存，`build_context` 热态提速 **3.34×**。
+- **Gemini 网页端风格多模态图片对话**：
+  - 输入区配备圆润 `+` 菜单（整合「上传图片」与「添加参考资料」直达入口），支持点击多选（最多 4 张）、**Ctrl+V 粘贴截图**、**拖拽上传**、前端 Canvas 大图压缩与 64×64 圆角缩略图条，支持纯发图或图文混发。
+  - 用户图片以 Gemini 风格独立右对齐展示在文字气泡上方（单图大圆角卡片 / 2–4 图紧凑双列网格），点击任意用户图或 AI 回复中的安全 Markdown 图片均弹出原生 `<dialog>` 暗色毛玻璃全屏灯箱（支持左右切换、下载原图、点击背景或 Esc 关闭）。
+  - 图片二进制与元数据隔离存于 `backend/data/attachments/`（独立 `attachments.db`，**主库 `memorychat.db` 保持 `schema v3` 不变**），魔数字节头强校验 `PNG/JPEG/WebP/GIF` 与 8 MB 上限，删会话自动级联清理磁盘文件；纯文本模型收到图片时优雅降级为中文提示，无痕模式绝不写入记忆。
 - **极速多模型接入与本地隐私红线**：
   - 内置 DeepSeek、OpenAI、智谱、Ollama 与兼容中转站快捷模板，支持裸域名自动回退 `/v1`、实时请求路径预览、一键获取模型与不落盘实测回复。
   - 固定本地整理模型绝不静默转投云端；API Key 仅存于本地 SQLite（绝不写入浏览器 `localStorage`、不进入 422 报错与日志、不在流中回显）。
@@ -107,14 +111,14 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ### 1. 全量自动化测试（全部真机验证通过）
 
 ```powershell
-# 后端全量测试（含万级向量性能门禁、KV 缓存稳定性、门控与安全隔离）
+# 后端全量测试（含万级向量性能门禁、多模态附件与记忆协同、KV 缓存稳定性、门控与安全隔离）
 cd backend
-python -B -m pytest tests -q        # 293 passed
+python -B -m pytest tests -q        # 314 passed
 
 # 前端类型检查、单测与生产构建
 cd frontend
 npx tsc --noEmit                    # 0 errors
-npx vitest run                      # 7 files, 67 passed
+npx vitest run                      # 8 files, 77 passed
 npm run build                       # Vite production build 0 errors
 
 # 离线评测流水线边界测试（纯公开样本，不连外部模型）

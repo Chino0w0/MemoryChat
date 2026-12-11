@@ -10,6 +10,7 @@ from contracts import MemoryLayer, MemoryRecord, MemoryStatus, SessionSummaryRec
 from ..connection import SQLiteConnection, utc_now
 
 VALID_LAYERS = frozenset({"profile", "episodic"})
+_UNSET = object()
 
 # 旧卡片即使 source_message_id 已清空也不会被误认为手工新建。
 _INJECTABLE = """publication_state = 'published' AND status = 'active' AND is_enabled = 1 AND (
@@ -291,15 +292,20 @@ class MemoriesRepo(SQLiteConnection):
         covered_until_msg_id: str | None = None,
         embedding_blob: bytes | None = None,
         trusted: bool = False,
-    ) -> SessionSummaryRecord:
+        *,
+        expected_covered_until: str | None | object = _UNSET,
+    ) -> SessionSummaryRecord | None:
         if type(trusted) is not bool:
             raise ValueError("trusted must be a boolean")
         now = utc_now()
         with self._connect(write=True) as conn:
             prev = conn.execute(
-                "SELECT id FROM session_summaries WHERE conversation_id = ?",
+                "SELECT id, covered_until_msg_id FROM session_summaries WHERE conversation_id = ?",
                 (conversation_id,),
             ).fetchone()
+            if (expected_covered_until is not _UNSET
+                    and (prev["covered_until_msg_id"] if prev else None) != expected_covered_until):
+                return None
             sum_id = prev["id"] if prev else f"sum_{uuid.uuid4().hex[:10]}"
             conn.execute(
                 """

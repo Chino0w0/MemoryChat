@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from agent.runner import AgentRunner
 from agent.skills import SkillLoader
 from agent.tools import ToolRegistry
+from db.attachments_store import AttachmentStore
 from db.repository import Repository
 from jobs.organizer_queue import OrganizerQueue
 from llm.provider import MultiProviderClient
@@ -40,11 +41,16 @@ def build_api_router(
     context_builder: ContextBuilder | None = None,
     turn_organizer: TurnOrganizer | None = None,
     organizer_queue: OrganizerQueue | None = None,
+    attachment_store: AttachmentStore | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
     router.include_router(build_health_router(repo, embedder, pipeline, gate_service=gate_service))
     router.include_router(build_providers_router(repo, llm))
-    router.include_router(build_conversations_router(repo))
+    if attachment_store is not None:
+        from .attachments import build_attachments_router
+
+        router.include_router(build_attachments_router(attachment_store, repo))
+    router.include_router(build_conversations_router(repo, attachment_store))
     router.include_router(build_memories_router(repo, embedder))
     router.include_router(build_spaces_router(
         repo,
@@ -62,5 +68,6 @@ def build_api_router(
         context_builder=context_builder,
         turn_organizer=turn_organizer,
         organizer_queue=organizer_queue,
+        attachment_store=attachment_store,
     ))
     return router

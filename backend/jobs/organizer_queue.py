@@ -22,8 +22,9 @@ class _Job:
     manual: bool = False
 
     @property
-    def group(self) -> tuple[str, str, tuple[str, str, str, str] | None]:
-        return (self.episode.space_id, self.episode.conversation_id, binding_key(self.episode))
+    def group(self) -> tuple[str, str, tuple[str, str, str, str] | None, bool]:
+        auto_apply = (self.episode.model_binding or {}).get('auto_apply_notes') == 'true'
+        return (self.episode.space_id, self.episode.conversation_id, binding_key(self.episode), auto_apply)
 
 
 def _local_snapshot(episode: EpisodeRecord) -> bool:
@@ -200,7 +201,10 @@ class OrganizerQueue:
                     self.repo.mark_episode_failed(ep.id, ROUTE_UNAVAILABLE, expected_updated_at=ep.updated_at)
                 return
             provider, model = route
-            outcomes = self.organizer.organize_batch(claims, provider, model, before_request=self._yield_to_foreground)
+            auto_apply = (claims[0].model_binding or {}).get('auto_apply_notes') == 'true'
+            outcomes = self.organizer.organize_batch(
+                claims, provider, model, before_request=self._yield_to_foreground, auto_apply_notes=auto_apply,
+            )
             if any(out.episode and out.episode.status in {'verbatim', 'compressed'} for out in outcomes):
                 self.organizer.maybe_roll_summary(claims[0].conversation_id, provider, model)
         except Exception:

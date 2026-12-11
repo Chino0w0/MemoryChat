@@ -58,7 +58,8 @@ class EpisodesRepo(SQLiteConnection):
             raise ValueError('Episode sources must be this turn’s completed, memory-enabled message pair')
         # Bind only routing identifiers; never serialize a provider configuration or its API key.
         binding = ({key: value for key, value in model_binding.items()
-                    if key in {'provider_id', 'model', 'protocol', 'base_url'} and isinstance(value, str)}
+                    if key in {'provider_id', 'model', 'protocol', 'base_url'} and isinstance(value, str)
+                     or key == 'auto_apply_notes' and value in {'true', 'false'}}
                    if model_binding else {})
         if binding.get('base_url'):
             binding['base_url'] = validate_provider_base_url(binding['base_url'])

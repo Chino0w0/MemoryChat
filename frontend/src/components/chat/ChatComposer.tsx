@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, Blocks, EyeOff, Layers, Mic, MicOff, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, Blocks, EyeOff, FileText, ImagePlus, Layers, Mic, MicOff, Plus, Square, X } from 'lucide-react';
 import { resolveActivePersona } from '../../personas';
 import { available, routeIssue } from '../../store/modelRouting';
 import { useChatStore } from '../../store/useChatStore';
+import { MAX_IMAGES_PER_MESSAGE, prepareImageFile, revokePendingImages } from '../../utils/imageAttachment';
+import type { PendingImageAttachment } from '../../types';
 
 interface BrowserSpeechRecognitionResult {
   0: { transcript: string };
@@ -38,15 +40,22 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 'docked'; readOnly: boolean }) {
   const [input, setInput] = useState('');
   const [skillsMenuOpen, setSkillsMenuOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [pendingImages, setPendingImages] = useState<PendingImageAttachment[]>([]);
+  const [dragActive, setDragActive] = useState(false);
   const [listening, setListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const skillsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const plusPopoverRef = useRef<HTMLDivElement | null>(null);
+  const plusButtonRef = useRef<HTMLButtonElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingImagesRef = useRef<PendingImageAttachment[]>([]);
   const recognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(null);
 
   const {
     incognito, streaming, providers, selectedProviderId, selectedModel, worker, drawerOpen,
     memories, skills, activeSkills, loading, loadFailed, health, presets, activePersonaId,
-    noteSections, excludedNoteIdsByPersona, setNotice, setDrawerOpen, setSettingsOpen,
+    noteSections, excludedNoteIdsByPersona, setNotice, setDrawerOpen, setSettingsOpen, openDrawerTab,
     toggleIncognito, toggleSkill, sendMessage, stopStreaming,
   } = useChatStore();
 
@@ -58,6 +67,7 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
     ? noteSections.filter(note => note.status === 'active' && !hiddenNotes.has(note.id)).length
     : memories.filter(memory => memory.is_enabled && memory.recall_origin !== 'unreviewed').length;
   const popoverPositionClass = placement === 'docked' ? 'bottom-full mb-2 left-0' : 'top-full mt-2 left-0';
+  const canSend = Boolean(input.trim() || pendingImages.length > 0);
 
   useLayoutEffect(() => {
     const element = textareaRef.current;
@@ -82,6 +92,32 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [skillsMenuOpen]);
+
+  useEffect(() => {
+    pendingImagesRef.current = pendingImages;
+  }, [pendingImages]);
+
+  useEffect(() => {
+    if (!plusMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (plusPopoverRef.current && target && !plusPopoverRef.current.contains(target)) { setPlusMenuOpen(false); plusButtonRef.current?.focus(); }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPlusMenuOpen(false);
+        plusButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [plusMenuOpen]);
+
+  useEffect(() => () => revokePendingImages(pendingImagesRef.current), []);
 
   useEffect(() => () => {
     const recognition = recognitionRef.current;
@@ -125,9 +161,23 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
     }
   };
 
+  const addImageFiles = async (files: File[]) => {
+    if (readOnly || files.length === 0) return;
+    const availableSlots = MAX_IMAGES_PER_MESSAGE - pendingImages.length;
+    const selected = files.slice(0, Math.max(0, availableSlots));
+    if (files.length > availableSlots) setNotice('单条消息最多支持附带 4 张图片。');
+    if (selected.length === 0) return;
+    const prepared: PendingImageAttachment[] = [];
+    for (const file of selected) {
+      try { prepared.push(await prepareImageFile(file)); }
+      catch (error) { setNotice(error instanceof Error ? error.message : '图片处理失败。'); }
+    }
+    if (prepared.length > 0) setPendingImages(current => [...current, ...prepared].slice(0, MAX_IMAGES_PER_MESSAGE));
+  };
+
   const submitCurrent = async () => {
     const text = input.trim();
-    if (!text || streaming || loading || loadFailed || readOnly) return;
+    if (!canSend || streaming || loading || loadFailed || readOnly) return;
     const issue = routeIssue(providers, selectedProviderId, selectedModel, worker, incognito);
     if (issue) {
       setNotice(issue);
@@ -135,12 +185,22 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
       return;
     }
     setSkillsMenuOpen(false);
-    await sendMessage(text, () => setInput(previous => previous.trim() === text ? '' : previous));
+    await sendMessage(text, () => {
+      setInput(previous => previous.trim() === text ? '' : previous);
+      setPendingImages([]);
+    }, pendingImages);
   };
 
   return (
     <div
-      className="w-full rounded-3xl border px-3.5 pt-3 pb-2.5 shadow-xs transition-colors text-left"
+      className="relative w-full rounded-3xl border px-3.5 pt-3 pb-2.5 shadow-xs transition-colors text-left"
+      onPaste={(event) => {
+        const files = Array.from(event.clipboardData.items).map(item => item.kind === 'file' ? item.getAsFile() : null).filter((file): file is File => Boolean(file && file.type.startsWith('image/')));
+        if (files.length > 0) { event.preventDefault(); void addImageFiles(files); }
+      }}
+      onDragOver={(event) => { if (Array.from(event.dataTransfer.items).some(item => item.kind === 'file')) { event.preventDefault(); setDragActive(true); } }}
+      onDragLeave={(event) => { if (event.currentTarget === event.target) setDragActive(false); }}
+      onDrop={(event) => { event.preventDefault(); setDragActive(false); void addImageFiles(Array.from(event.dataTransfer.files)); }}
       style={{ background: 'var(--mc-surface)', borderColor: 'var(--mc-border)', borderStyle: incognito ? 'dashed' : 'solid' }}
     >
       {activeSkills.length > 0 && (
@@ -156,6 +216,24 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
           ))}
         </div>
       )}
+
+      {pendingImages.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-2" aria-label="待发送图片">
+          {pendingImages.map(image => (
+            <div key={image.localId} className="relative shrink-0">
+              <img src={image.previewUrl} alt={image.filename} className="w-16 h-16 rounded-xl border object-cover" style={{ borderColor: 'var(--mc-border)' }} />
+              <button type="button" aria-label={`移除图片 ${image.filename}`} onClick={() => {
+                revokePendingImages([image]);
+                setPendingImages(current => current.filter(item => item.localId !== image.localId));
+              }} className="absolute right-0.5 top-0.5 w-5 h-5 rounded-full flex items-center justify-center bg-black/70 text-white cursor-pointer">
+                <X size={12} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {dragActive && <div className="absolute inset-0 z-20 rounded-3xl border-2 border-dashed flex items-center justify-center text-sm font-medium" style={{ borderColor: 'var(--mc-primary)', background: 'color-mix(in srgb, var(--mc-bg) 88%, transparent)', color: 'var(--mc-primary)' }}>松开即可添加图片（最多 4 张）</div>}
 
       <textarea
         ref={textareaRef}
@@ -175,9 +253,20 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
 
       <div className="flex items-center justify-between pt-2 gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <button type="button" disabled aria-label="附件扩展槽" title="附件（二期扩展槽）" className="w-8 h-8 rounded-lg flex items-center justify-center opacity-45 cursor-not-allowed" style={{ color: 'var(--mc-fg-muted)' }}>
-            <Paperclip size={16} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          <div ref={plusPopoverRef} className="relative">
+            <button ref={plusButtonRef} type="button" aria-label="添加图片或参考资料" aria-haspopup="menu" aria-expanded={plusMenuOpen} title="添加图片或参考资料" onClick={() => setPlusMenuOpen(open => !open)} className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors" style={{ background: plusMenuOpen ? 'var(--mc-bg)' : 'transparent', color: 'var(--mc-fg-muted)' }}>
+              <Plus size={18} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+            {plusMenuOpen && <div role="menu" aria-label="添加图片或参考资料" className={`absolute ${popoverPositionClass} w-64 rounded-2xl border p-1.5 shadow-xl z-30`} style={{ background: 'var(--mc-elevated)', borderColor: 'var(--mc-border)' }}>
+              <button type="button" role="menuitem" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-[var(--mc-surface)]">
+                <ImagePlus size={18} aria-hidden="true" /><span><span className="block text-sm font-medium">上传图片</span><span className="block text-[11px]" style={{ color: 'var(--mc-fg-muted)' }}>PNG / JPG / WebP / GIF，最多 4 张</span></span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setPlusMenuOpen(false); openDrawerTab('documents'); }} className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-[var(--mc-surface)]">
+                <FileText size={18} aria-hidden="true" /><span><span className="block text-sm font-medium">添加参考资料</span><span className="block text-[11px]" style={{ color: 'var(--mc-fg-muted)' }}>导入 .md / .txt 文档</span></span>
+              </button>
+            </div>}
+            <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple className="hidden" onChange={(event) => { void addImageFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = ''; }} />
+          </div>
 
           <div ref={skillsPopoverRef} className="relative">
             <button
@@ -259,7 +348,7 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
             <button
               type="button"
               onClick={() => void submitCurrent()}
-              disabled={!input.trim() || loading || loadFailed || readOnly || !available(providers, selectedProviderId, selectedModel)}
+              disabled={!canSend || loading || loadFailed || readOnly || !available(providers, selectedProviderId, selectedModel)}
               aria-label="发送消息"
               title="发送消息"
               className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-opacity disabled:opacity-35"

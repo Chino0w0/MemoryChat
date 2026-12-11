@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { FileText, Trash2, Upload } from 'lucide-react';
 import { useChatStore } from '../../store/useChatStore';
 
+const MAX_DOC_BYTES = 2 * 1024 * 1024;
+
 export function DocumentsTab() {
   const { health, documents, spaceLoading, importDocument, toggleDocument, removeDocument } = useChatStore();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -21,6 +23,10 @@ export function DocumentsTab() {
     const extension = file.name.split('.').pop()?.toLowerCase();
     if (extension !== 'md' && extension !== 'txt') {
       setError('仅支持 .md 和 .txt 文件。');
+      return;
+    }
+    if (file.size > MAX_DOC_BYTES) {
+      setError('文件超过 2 MB 上限，请拆分后再导入。');
       return;
     }
     const content = await file.text();

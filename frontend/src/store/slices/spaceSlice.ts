@@ -80,6 +80,7 @@ export function createSpaceRuntime(set: Set, get: () => ChatStore) {
 }
 
 export type SpaceRuntime = ReturnType<typeof createSpaceRuntime>;
+export type DrawerTab = 'notebook' | 'episodes' | 'documents';
 
 export interface SpaceSlice {
   health: HealthResponse | null;
@@ -89,6 +90,7 @@ export interface SpaceSlice {
   notice: string;
   sidebarOpen: boolean;
   drawerOpen: boolean;
+  drawerTab: DrawerTab;
   settingsOpen: boolean;
   spaces: SpaceInfo[];
   presets: PresetInfo[];
@@ -128,6 +130,8 @@ export interface SpaceSlice {
   setNotice: (notice: string) => void;
   setSidebarOpen: (open: boolean) => void;
   setDrawerOpen: (open: boolean) => void;
+  setDrawerTab: (tab: DrawerTab) => void;
+  openDrawerTab: (tab: DrawerTab) => void;
   setSettingsOpen: (open: boolean) => void;
   refreshSpaceWorkspace: () => Promise<void>;
   refreshNotes: () => Promise<void>;
@@ -289,6 +293,7 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
     notice: '',
     sidebarOpen: !narrow(),
     drawerOpen: false,
+    drawerTab: 'notebook',
     settingsOpen: false,
     spaces: mergeSpaces([]),
     presets: [],
@@ -473,6 +478,13 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
     },
     setNotice: notice => set({ notice }),
     setSidebarOpen: sidebarOpen => set({ sidebarOpen, ...(sidebarOpen && narrow() ? { drawerOpen: false } : {}) }),
+    setDrawerTab: drawerTab => set({ drawerTab }),
+    openDrawerTab: drawerTab => {
+      set({ drawerOpen: true, drawerTab, ...(narrow() ? { sidebarOpen: false } : {}) });
+      runtime.refreshHealth();
+      void get().refreshMemories().catch(err => runtime.fail('记忆面板未刷新：', err));
+      if (get().health?.features?.spaces === true) void get().refreshSpaceWorkspace();
+    },
     setDrawerOpen: drawerOpen => {
       set({ drawerOpen, ...(drawerOpen && narrow() ? { sidebarOpen: false } : {}) });
       if (drawerOpen) {
@@ -557,6 +569,9 @@ export function createSpaceSlice(runtime: SpaceRuntime, set: Set, get: () => Cha
         noteSections: state.noteSections.filter(item => item.id !== sectionId && item.id !== archived.id),
         noteRevision: state.noteRevision + 1,
       }));
+      updateSpaceCounts(spaceId, {
+        note_count: Math.max(0, (get().spaces.find(space => space.id === spaceId)?.note_count ?? 1) - 1),
+      });
     },
 
     exportNotebook: async () => {

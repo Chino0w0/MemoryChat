@@ -1,7 +1,8 @@
 import type { StateCreator } from 'zustand';
 import { api, ChatRejected, isAbortError } from '../../api';
 import { ABOUT_ME_SPACE_ID, mergePersonas, resolveActivePersona } from '../../personas';
-import type { ChatMessage, Conversation, NoteSection, NoteSuggestion, ToolCallEvent } from '../../types';
+import type { ChatMessage, Conversation, NoteSection, NoteSuggestion, PendingImageAttachment, ToolCallEvent } from '../../types';
+import { revokePendingImages } from '../../utils/imageAttachment';
 import { available, routeIssue } from '../modelRouting';
 import type { ChatStore } from '../useChatStore';
 import { describeError, narrow, type SpaceRuntime } from './spaceSlice';
@@ -37,7 +38,7 @@ export interface ConversationSlice {
   startNewConversation: () => Promise<void>;
   renameConversation: (convId: string, title: string) => Promise<void>;
   removeConversation: (convId: string) => Promise<void>;
-  sendMessage: (content: string, accepted?: () => void) => Promise<void>;
+  sendMessage: (content: string, accepted?: () => void, pendingImages?: PendingImageAttachment[]) => Promise<void>;
   stopStreaming: () => void;
   undoAutoNoteUpdate: (note: NoteSection, messageId: string) => Promise<void>;
   reloadView: () => Promise<void>;
@@ -206,9 +207,10 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
         undoingNotes.delete(note.id);
       }
     },
-    sendMessage: async (raw, accepted) => {
+    sendMessage: async (raw, accepted, pendingImages = []) => {
       const state = get(), content = raw.trim();
-      if (!content || state.streaming || state.loading || state.loadFailed) return;
+      const images = pendingImages.slice(0, 4);
+      if ((!content && images.length === 0) || state.streaming || state.loading || state.loadFailed) return;
       const spacesEnabled = state.health?.features?.spaces === true;
       const persona = resolveActivePersona(state.presets, state.activePersonaId);
       const activeNotes = new Set(state.noteSections.filter(note => note.status === 'active').map(note => note.id));
@@ -252,14 +254,32 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
           convId = created.id;
           set({ activeConvId: convId, activeSpaceId: ABOUT_ME_SPACE_ID });
         }
-        accepted?.();
         const id = convId;
+        let uploadedAttachments = [] as Awaited<ReturnType<typeof api.uploadAttachment>>[];
+        if (images.length > 0) {
+          const settled = await Promise.allSettled(images.map(image => api.uploadAttachment({
+            filename: image.filename, mime_type: image.mimeType, data_base64: image.dataBase64,
+            width: image.width, height: image.height, conversation_id: id!,
+          })));
+          const succeeded = settled.flatMap(res => res.status === 'fulfilled' ? [res.value] : []);
+          const failed = settled.find(res => res.status === 'rejected');
+          if (failed || !foreground()) {
+            for (const att of succeeded) void api.deleteAttachment(att.id).catch(() => {});
+            if (failed && foreground()) set({ streaming: false, abortController: null, notice: '图片上传失败：' + describeError(failed.reason) });
+            return;
+          }
+          uploadedAttachments = succeeded;
+        }
+        accepted?.();
+        revokePendingImages(images);
         set(s => ({ messages: [...s.messages,
-          { id: userId, clientKey: userId, conversation_id: id, role: 'user', content, memory_refs: [], memory_events: [] },
+          { id: userId, clientKey: userId, conversation_id: id, role: 'user', content, attachments: uploadedAttachments,
+            memory_refs: [], memory_events: [] },
           { id: asstId, clientKey: asstId, conversation_id: id, role: 'assistant', content: '', model_used: state.selectedModel,
             streaming: true, memory_refs: [], memory_events: [], space_id: get().activeSpaceId },
         ] }));
         await api.streamChat({ conversation_id: id, content, provider_id: state.selectedProviderId, model: state.selectedModel,
+          ...(uploadedAttachments.length > 0 ? { attachment_ids: uploadedAttachments.map(attachment => attachment.id) } : {}),
           memory_enabled: !state.incognito, active_skills: state.activeSkills, top_k: state.topK, threshold: state.threshold,
           ...(spacesEnabled ? {
             emit_synergy_events: true, auto_apply_notes: true, preset_id: persona.presetId ?? '',
@@ -308,7 +328,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
             update(userId, m => ({ ...m, id: payload?.source_message_id || m.id, turn_id: payload?.turn_id, delivery_status: 'complete' }));
             asstId = payload?.message_id || asstId; userId = payload?.source_message_id || userId;
             set(s => ({ streaming: false, abortController: null, conversations: s.conversations.map(c =>
-              c.id === id && !state.incognito && c.title === '新对话' ? { ...c, title: content.slice(0, 20) } : c) }));
+              c.id === id && !state.incognito && c.title === '新对话' ? { ...c, title: content ? content.slice(0, 20) : '图片对话' } : c) }));
             if (get().drawerOpen) runtime.refreshHealth();
           },
           onMemoryUpdated: ev => {

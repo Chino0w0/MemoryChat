@@ -4,12 +4,15 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
+from db.attachments_store import AttachmentStore
 from db.repository import PrivacySchemaError, Repository
 
 from .schemas import ConversationCreateRequest, ConversationPatchRequest
 
 
-def build_conversations_router(repo: Repository) -> APIRouter:
+def build_conversations_router(
+    repo: Repository, attachment_store: AttachmentStore | None = None
+) -> APIRouter:
     router = APIRouter()
 
     @router.get("/conversations")
@@ -60,10 +63,26 @@ def build_conversations_router(repo: Repository) -> APIRouter:
 
     @router.delete("/conversations/{conv_id}")
     def remove_conversation(conv_id: str) -> dict[str, bool]:
-        return {"deleted": repo.delete_conversation(conv_id)}
+        deleted = repo.delete_conversation(conv_id)
+        if deleted and attachment_store is not None:
+            attachment_store.delete_for_conversation(conv_id)
+        return {"deleted": deleted}
 
     @router.get("/conversations/{conv_id}/messages")
     def list_messages(conv_id: str) -> list[dict[str, Any]]:
-        return [m.to_dict() for m in repo.list_messages(conv_id)]
+        attachments_by_message = (
+            attachment_store.list_for_conversation(conv_id)
+            if attachment_store is not None
+            else {}
+        )
+        messages = []
+        for message in repo.list_messages(conv_id):
+            payload = message.to_dict()
+            payload["attachments"] = [
+                attachment.to_dict()
+                for attachment in attachments_by_message.get(message.id, [])
+            ]
+            messages.append(payload)
+        return messages
 
     return router

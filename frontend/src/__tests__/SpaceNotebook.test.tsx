@@ -223,7 +223,7 @@ describe('关于我.md 与 AI 性格', () => {
     const calls = mockBackend();
     await mount();
     act(() => store().openDrawerTab('documents'));
-    const input = document.querySelector('input[type="file"]');
+    const input = document.querySelector('aside[aria-label="记忆与上下文面板"] input[type="file"]');
     expect(input).not.toBeNull();
     const file = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'large.md', { type: 'text/markdown' });
     fireEvent.change(input!, { target: { files: [file] } });

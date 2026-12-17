@@ -169,6 +169,77 @@ dialog { margin: auto; max-height: min(90dvh, 850px); overflow-y: auto; }
 .mc-fold[open] > summary::before { transform: rotate(90deg); }
 .mc-settings-actions { background: var(--mc-elevated); }
 
+.mc-reasoning {
+  font-size: 0.75rem;
+  color: var(--mc-fg-muted);
+}
+
+.mc-reasoning-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  user-select: none;
+  padding: 0.25rem 0.55rem 0.25rem 0.4rem;
+  border: 1px solid var(--mc-border);
+  border-radius: 999px;
+  background: var(--mc-surface);
+  color: var(--mc-fg-muted);
+}
+
+.mc-reasoning-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mc-reasoning-summary::before {
+  content: "";
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+}
+
+.mc-reasoning[open] > .mc-reasoning-summary::before {
+  rotate: 0deg;
+}
+
+.mc-reasoning::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.mc-reasoning:not([open])::details-content {
+  block-size: 0;
+}
+
+.mc-reasoning-body {
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-inline-start: 2px solid var(--mc-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mc-reasoning-summary::before {
+    transition: rotate 0.2s ease;
+  }
+
+  .mc-reasoning::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.2s;
+    transition-timing-function: ease;
+    transition-behavior: allow-discrete;
+  }
+}
+
 .mc-lightbox {
   max-width: none;
   width: 100vw;

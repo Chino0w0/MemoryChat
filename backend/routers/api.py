@@ -50,7 +50,12 @@ def build_api_router(
         from .attachments import build_attachments_router
 
         router.include_router(build_attachments_router(attachment_store, repo))
-    router.include_router(build_conversations_router(repo, attachment_store))
+    router.include_router(build_conversations_router(
+        repo,
+        attachment_store,
+        hybrid_index=hybrid_index,
+        context_builder=context_builder,
+    ))
     router.include_router(build_memories_router(repo, embedder))
     router.include_router(build_spaces_router(
         repo,

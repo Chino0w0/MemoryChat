@@ -158,7 +158,7 @@ def _sse(*deltas):
 
 
 @pytest.mark.parametrize("streaming", [True, False])
-def test_deepseek_reasoning_stays_in_the_tool_loop_not_stream_or_storage(tmp_path, streaming):
+def test_deepseek_reasoning_streams_only_as_reasoning_delta_not_text_or_storage(tmp_path, streaming):
     requests = []
     private = "never-store-this-reasoning"
     final_reasoning = "also-private-final-reasoning"
@@ -181,14 +181,30 @@ def test_deepseek_reasoning_stays_in_the_tool_loop_not_stream_or_storage(tmp_pat
         assert all("reasoning_content" not in message for message in payload["messages"])
         return _sse({"content": "new answer"})
 
+    def parse_sse(raw: str) -> list[tuple[str, dict]]:
+        parsed = []
+        for block in raw.strip().split("\n\n"):
+            lines = block.splitlines()
+            if len(lines) >= 2 and lines[0].startswith("event:") and lines[1].startswith("data:"):
+                parsed.append((lines[0].split(":", 1)[1].strip(), json.loads(lines[1].split(":", 1)[1].strip())))
+        return parsed
+
     db = tmp_path / "db.sqlite"
     with TestClient(_app(db, remote)) as client:
         assert client.post("/api/providers", json=_provider(protocol="deepseek")).status_code == 200
         cid = client.post("/api/conversations", json={"memory_enabled": False}).json()["id"]
-        for user_message, answer in (("first question", "visible answer"), ("next question", "new answer")):
+        for turn_idx, (user_message, answer) in enumerate((("first question", "visible answer"), ("next question", "new answer"))):
             response = client.post("/api/chat/stream", json={"conversation_id": cid, "content": user_message})
             assert "event: done" in response.text and answer in response.text
-            assert private not in response.text and final_reasoning not in response.text
+            events = parse_sse(response.text)
+            visible_text = "".join(data.get("delta", "") for kind, data in events if kind == "text_delta")
+            reasoning_text = "".join(data.get("delta", "") for kind, data in events if kind == "reasoning_delta")
+            assert visible_text == answer
+            assert private not in visible_text and final_reasoning not in visible_text
+            if turn_idx == 0:
+                assert private in reasoning_text and final_reasoning in reasoning_text
+            else:
+                assert reasoning_text == ""
         history = client.get(f"/api/conversations/{cid}/messages")
         assert private not in history.text and final_reasoning not in history.text
         assert [m["content"] for m in history.json() if m["role"] == "assistant"] == ["visible answer", "new answer"]

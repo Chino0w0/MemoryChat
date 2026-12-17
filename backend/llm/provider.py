@@ -354,6 +354,10 @@ class MultiProviderClient:
 
                             content = delta.get("content")
                             if isinstance(content, str) and content:
+                                # 正文开始前先刷出 reasoning 尾部暂存字符，保持事件顺序且避免末尾被截断。
+                                private_tail = reasoning_guard.finish()
+                                if private_tail:
+                                    yield LLMStreamChunk(reasoning_delta=private_tail)
                                 visible = key_guard.feed(content)
                                 if visible:
                                     yield LLMStreamChunk(text_delta=visible)
@@ -388,6 +392,9 @@ class MultiProviderClient:
                                             slot["arguments"] += fn_args
                         if not ended and not last_finish_reason:
                             raise LLMProviderError('模型连接在确认回复结束前断开。')
+                        private_tail = reasoning_guard.finish()
+                        if private_tail:
+                            yield LLMStreamChunk(reasoning_delta=private_tail)
                         visible = key_guard.finish()
                         if visible:
                             yield LLMStreamChunk(text_delta=visible)

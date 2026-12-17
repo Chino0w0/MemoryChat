@@ -610,8 +610,9 @@ class LLMStreamChunk:
 class AgentStreamEvent:
     """Event emitted by AgentRunner during a bounded multi-step turn."""
 
-    kind: Literal["text_delta", "tool_call"]
+    kind: Literal["text_delta", "reasoning_delta", "tool_call"]
     text_delta: str = ""
+    reasoning_delta: str = ""
     tool_call: ToolCallEvent | None = None
 
 

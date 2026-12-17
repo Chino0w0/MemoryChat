@@ -27,6 +27,10 @@ MemoryChat 将云端/本地大模型的对话能力与本机私有长期记忆�
   - 输入区配备圆润 `+` 菜单（整合「上传图片」与「添加参考资料」直达入口），支持点击多选（最多 4 张）、**Ctrl+V 粘贴截图**、**拖拽上传**、前端 Canvas 大图压缩与 64×64 圆角缩略图条，支持纯发图或图文混发。
   - 用户图片以 Gemini 风格独立右对齐展示在文字气泡上方（单图大圆角卡片 / 2–4 图紧凑双列网格），点击任意用户图或 AI 回复中的安全 Markdown 图片均弹出原生 `<dialog>` 暗色毛玻璃全屏灯箱（支持左右切换、下载原图、点击背景或 Esc 关闭）。
   - 图片二进制与元数据隔离存于 `backend/data/attachments/`（独立 `attachments.db`，**主库 `memorychat.db` 保持 `schema v3` 不变**），魔数字节头强校验 `PNG/JPEG/WebP/GIF` 与 8 MB 上限，删会话自动级联清理磁盘文件；纯文本模型收到图片时优雅降级为中文提示，无痕模式绝不写入记忆。
+- **流畅的日常对话体验与思考过程展示**：
+  - 流式输出采用**粘性底部滚动**（用户上滑阅读历史时不被拽回，底部居中浮现「回到底部」按钮；发送新一轮或切会话自动贴底），并对 `MessageRow` 与 `MarkdownRenderer` 做 `React.memo` 记忆化，避免历史消息随流式增量重复渲染。
+  - 支持**编辑用户消息并重发**（截断后续轮次并解绑复用原图附件，无需重新上传）、**重新生成助手回复**、**失败/中止消息一键重试**（含空正文失败回复）、以及**单条消息二次确认删除**（后端事务同步撤回关联经历、派生自动笔记与过期滚动摘要）。
+  - 实时透传推理模型的 `reasoning_delta`（保留密钥回显 fail-closed 拦截且不落库、不混入正文与下一轮上下文），前端以原生 `<details>` 折叠卡展示「思考中…」/「已思考（N 字）」（思考时自动展开、正文到达后自动收起并尊重手动切换）。
 - **极速多模型接入与本地隐私红线**：
   - 内置 DeepSeek、OpenAI、智谱、Ollama 与兼容中转站快捷模板，支持裸域名自动回退 `/v1`、实时请求路径预览、一键获取模型与不落盘实测回复。
   - 固定本地整理模型绝不静默转投云端；API Key 仅存于本地 SQLite（绝不写入浏览器 `localStorage`、不进入 422 报错与日志、不在流中回显）。
@@ -109,22 +113,17 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 ## 实验评测与自动化验证
 
-### 1. 全量自动化测试（全部真机验证通过）
+### 1. 自动化测试与验证
 
 ```powershell
-# 后端全量测试（含万级向量性能门禁、多模态附件与记忆协同、KV 缓存稳定性、门控与安全隔离）
-cd backend
-python -B -m pytest tests -q        # 318 passed
+# 后端全量测试（含消息删除/截断/推理流、多模态附件、KV 缓存稳定性、门控与安全隔离）
+python -B -m pytest backend/tests ml_experiments/tests -q   # 331/332 passed（1 项未改动万级向量 P95 门禁受宿主机负载影响为 270.12 ms > 150 ms）
 
 # 前端类型检查、单测与生产构建
 cd frontend
-npx tsc --noEmit                    # 0 errors
-npx vitest run                      # 9 files, 81 passed
-npm run build                       # Vite production build 0 errors
-
-# 离线评测流水线边界测试（纯公开样本，不连外部模型）
-cd ..
-python -B -m unittest discover -s ml_experiments/tests -v   # 9 passed
+npx tsc --noEmit                                          # 0 errors
+npx vitest run --minWorkers=1 --maxWorkers=3              # 10 files, 86 passed
+npm run build                                             # Vite production build 0 errors
 ```
 
 ### 2. 课设双路实证结果

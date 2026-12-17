@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -9,9 +9,17 @@ from db.repository import PrivacySchemaError, Repository
 
 from .schemas import ConversationCreateRequest, ConversationPatchRequest
 
+if TYPE_CHECKING:
+    from memory.context_builder import ContextBuilder
+    from memory.hybrid_index import SpaceHybridIndex
+
 
 def build_conversations_router(
-    repo: Repository, attachment_store: AttachmentStore | None = None
+    repo: Repository,
+    attachment_store: AttachmentStore | None = None,
+    *,
+    hybrid_index: SpaceHybridIndex | None = None,
+    context_builder: ContextBuilder | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -84,5 +92,34 @@ def build_conversations_router(
             ]
             messages.append(payload)
         return messages
+
+    @router.delete("/conversations/{conv_id}/messages/{message_id}")
+    def remove_message(
+        conv_id: str,
+        message_id: str,
+        include_following: bool = Query(default=False),
+        keep_attachments: bool = Query(default=False),
+    ) -> dict[str, list[str]]:
+        conv = repo.get_conversation(conv_id)
+        if conv is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        deleted_ids = repo.delete_message(conv_id, message_id, include_following=include_following)
+        if not deleted_ids:
+            raise HTTPException(status_code=404, detail="Message not found")
+        preserved_ids: list[str] = []
+        if attachment_store is not None:
+            if keep_attachments and message_id in deleted_ids:
+                preserved_ids = attachment_store.unbind_for_message(conv_id, message_id)
+                to_purge = [mid for mid in deleted_ids if mid != message_id]
+            else:
+                to_purge = deleted_ids
+            if to_purge:
+                attachment_store.delete_for_messages(conv_id, to_purge)
+        if conv.space_id:
+            if hybrid_index is not None:
+                hybrid_index.invalidate_space_cache(conv.space_id)
+            if context_builder is not None:
+                context_builder.invalidate_note_cache(conv.space_id)
+        return {"deleted_ids": deleted_ids, "preserved_attachment_ids": preserved_ids}
 
     return router

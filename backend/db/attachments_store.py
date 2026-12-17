@@ -314,6 +314,40 @@ class AttachmentStore:
                 continue
         return len(records)
 
+    def unbind_for_message(self, conversation_id: str, message_id: str) -> list[str]:
+        """解绑单条用户消息的附件供编辑/重发复用，保留 conversation_id 归属。"""
+        if not message_id or not self.db_path.exists():
+            return []
+        with self._connect(write=True) as conn:
+            rows = conn.execute(
+                "SELECT id FROM attachments WHERE conversation_id = ? AND message_id = ? ORDER BY created_at ASC, id ASC",
+                (conversation_id, message_id),
+            ).fetchall()
+            att_ids = [str(row["id"]) for row in rows]
+            if att_ids:
+                # 刷新时间戳避免超过 1 小时的旧消息附件在重发间隙被 cleanup_orphans 误清，并保持原有顺序。
+                now = datetime.now(timezone.utc)
+                conn.executemany(
+                    "UPDATE attachments SET message_id = '', created_at = ? WHERE conversation_id = ? AND id = ?",
+                    [
+                        ((now + timedelta(microseconds=idx)).isoformat(), conversation_id, att_id)
+                        for idx, att_id in enumerate(att_ids)
+                    ],
+                )
+        return att_ids
+
+    def delete_for_messages(self, conversation_id: str, message_ids: Sequence[str]) -> int:
+        ids = [mid for mid in dict.fromkeys(message_ids) if mid]
+        if not ids or not self.db_path.exists():
+            return 0
+        placeholders = ",".join("?" for _ in ids)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM attachments WHERE conversation_id = ? AND message_id IN ({placeholders})",
+                [conversation_id, *ids],
+            ).fetchall()
+        return self._delete_records([self._record(row) for row in rows])
+
     def delete_for_conversation(self, conversation_id: str) -> int:
         if not self.db_path.exists():
             return 0

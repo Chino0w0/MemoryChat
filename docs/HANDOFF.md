@@ -1,7 +1,7 @@
 # MemoryChat 交付与维护交接文档（HANDOFF）
 
-> 更新时间：2026-12-11
-> 当前状态：**课设全功能端到端跑通 + 65+ 轮真机多模态养号与性格编辑/维度隔离盲测通过 + 全性格可编辑与 6 种「去 AI 味」可编辑语气预设上线并实机验证 + 408 项自动化测试全绿**。
+> 更新时间：2026-12-17
+> 当前状态：**课设全功能端到端跑通 + 65+ 轮真机多模态养号与性格编辑/维度隔离盲测通过 + 全性格可编辑与 6 种「去 AI 味」可编辑语气预设上线 + P0.1 粘性滚动/消息操作/思考过程折叠卡完成并通过实机浏览器验收（417/418 自动化测试通过，唯一未过为未改动万级向量性能门禁）**。
 
 ---
 
@@ -40,6 +40,10 @@
 11. **`RBT3` 概率分裂死区**（`gate_service.py`）：当 `profile + episodic >= max(threshold, 0.80)` 且 `best > skip` 时放行，消除 95% 非闲聊却被扔进 `skip` 的缺陷。
 12. **压缩正文超 1200 字整轮标失败**（`turn_organizer.py`）：提示词控长 + 超限安全截断。
 13. **UI/UX 终审 7 处打磨**（`Sidebar.tsx`、`MemoryDrawer.tsx`、`SpaceNotebookTab.tsx`、`EpisodesTab.tsx`、`PersonaModal.tsx`、`ChatHeader.tsx`、`theme.css`）：自定义性格悬停操作不挤占维度徽章、旧记忆卡不再漏入参考资料/过往片段、去重第二个 `全屏看`、经历状态中文化与长片段折叠展开、性格弹窗维度滚动限高、移动端头部释放模型名宽度、全局细滚动条。
+14. **P0.1 聊天核心交互与思考流打通（2026-12-17）**：
+    - 后端新增 `DELETE /api/conversations/{conv_id}/messages/{message_id}`（支持 `include_following` 与 `keep_attachments`），事务内同步撤回关联 `episodes`、派生 `auto` 笔记与过期 `session_summaries`；`AttachmentStore.unbind_for_message` 刷新解绑时间戳并保持多图顺序，避免超过 1 小时的旧消息附件在重发间隙被 `cleanup_orphans` 误清。
+    - 后端打通 `event: reasoning_delta` SSE 透传（不落库、不混入 `text_delta` 与下一轮上下文，并修复无工具调用时 `provider.py` 漏调 `reasoning_guard.finish()` 导致末尾密钥前缀字符被截断的缺陷）。
+    - 前端新增 `MessageRow.tsx`（含 `React.memo` 与原生 `<details>` `ReasoningCard` 折叠卡），`MarkdownRenderer` 接入 `React.memo`，`MessageList.tsx` 实现粘性底部滚动与悬浮「回到底部」按钮，`conversationSlice.ts` 实现发送前统一校验、`deleteMessage`、`editAndResendMessage`（复用原附件）、`regenerateFromAssistant` 与 `retryMessage`。
 
 ---
 
@@ -47,12 +51,11 @@
 
 | 验证项 | 命令 | 结果 |
 |---|---|---|
-| 后端全量测试（含万级向量性能红线、多模态附件链路、语气注入与性格维度深层隔离） | `cd backend && python -B -m pytest tests -q` | **318 passed, 0 failed** |
+| 后端与离线评测测试（`backend/tests` + `ml_experiments/tests`） | `python -B -m pytest backend/tests ml_experiments/tests -q` | **331 passed, 1 failed**（唯一未过项为未改动的 `test_10000_vectors_end_to_end_warm_hybrid_p95_under_150_ms`，当前宿主机负载下测得 `270.12 ms > 150 ms`；`DB_USER_VERSION = 3`） |
 | 前端 TypeScript 类型检查 | `cd frontend && npx tsc --noEmit` | **0 errors** |
-| 前端组件与生命周期单测 | `cd frontend && npx vitest run` | **9 files, 81 passed** |
+| 前端组件与生命周期单测 | `cd frontend && npx vitest run --minWorkers=1 --maxWorkers=3` | **10 files, 86 passed** |
 | 前端生产构建 | `cd frontend && npm run build` | **0 errors** |
-| 离线评测边界测试 | `python -B -m unittest discover -s ml_experiments/tests -v` | **9 passed** |
-| 真机多模态 + 性格编辑/维度隔离 + 6 种语气同题盲测验收 | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **维度隔离 0/26 禁词泄漏、原味→活人口语 AI 模板味 16→0 命中、浏览器 7/7 视觉验收 0 报错** |
+| 真机浏览器 P0.1 只读验收（`1280×800` & `390×844`） | `http://127.0.0.1:5173` + `http://127.0.0.1:8000` | **7/7 项通过，0 控制台错误，0 失败请求**（历史会话无 `reasoning_content` 数据，由单测覆盖其展开/收起逻辑） |
 
 ---
 

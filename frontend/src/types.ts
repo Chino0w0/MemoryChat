@@ -296,6 +296,8 @@ export interface ChatMessage {
   memory_events: MemoryEvent[];
   note_updates?: NoteUpdateNotice[];
   streaming?: boolean;
+  reasoning?: string;
+  reasoning_streaming?: boolean;
   clientKey?: string;
   turn_id?: string | null;
   deliveryNote?: string;
@@ -356,6 +358,7 @@ export interface ChatStreamDonePayload {
 export interface ChatStreamHandlers {
   onContext: (items: ContextReference[], info?: MemoryContextInfo) => void;
   onDelta: (delta: string) => void;
+  onReasoningDelta?: (delta: string) => void;
   onToolCall?: (ev: ToolCallEvent) => void;
   onMemoryUpdated: (ev: MemoryEvent) => void;
   onMemoryError: (payload: { stage?: string; message: string }) => void;

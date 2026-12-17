@@ -154,6 +154,7 @@ class AgentRunner:
                     yield AgentStreamEvent(kind="text_delta", text_delta=chunk.text_delta)
                 if chunk.reasoning_delta:
                     step_reasoning_parts.append(chunk.reasoning_delta)
+                    yield AgentStreamEvent(kind="reasoning_delta", reasoning_delta=chunk.reasoning_delta)
                 if chunk.tool_calls:
                     pending_tool_calls.extend(chunk.tool_calls)
 

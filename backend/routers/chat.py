@@ -636,6 +636,8 @@ def build_chat_router(
                             calls[call.call_id] = call
                             flush_tool_writes()
                             yield _sse_frame("tool_call", {**ids, **call.to_dict()})
+                        elif step.kind == "reasoning_delta" and step.reasoning_delta:
+                            yield _sse_frame("reasoning_delta", {**ids, "delta": step.reasoning_delta})
                         elif step.text_delta:
                             parts.append(step.text_delta)
                             yield _sse_frame("text_delta", {**ids, "delta": step.text_delta})

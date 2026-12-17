@@ -129,6 +129,20 @@ export const api = {
     request<{ deleted: boolean }>(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getMessages: (convId: string) =>
     request<ChatMessage[]>(`/api/conversations/${encodeURIComponent(convId)}/messages`),
+  deleteMessage: (
+    convId: string,
+    messageId: string,
+    options?: { includeFollowing?: boolean; keepAttachments?: boolean },
+  ) => {
+    const query = new URLSearchParams();
+    if (options?.includeFollowing) query.set('include_following', 'true');
+    if (options?.keepAttachments) query.set('keep_attachments', 'true');
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return request<{ deleted_ids: string[]; preserved_attachment_ids: string[] }>(
+      `/api/conversations/${encodeURIComponent(convId)}/messages/${encodeURIComponent(messageId)}${suffix}`,
+      { method: 'DELETE' },
+    );
+  },
   uploadAttachment: (payload: { filename: string; mime_type: string; data_base64: string; width: number; height: number; conversation_id?: string }) =>
     request<MessageAttachment>('/api/attachments', { method: 'POST', body: JSON.stringify(payload) }),
   deleteAttachment: (attId: string) =>
@@ -293,6 +307,8 @@ export const api = {
       } else if (eventName === 'tool_call') {
         toolSeq += 1;
         handlers.onToolCall?.(normalizeToolCall(parsed, toolSeq));
+      } else if (eventName === 'reasoning_delta') {
+        handlers.onReasoningDelta?.(typeof parsed.delta === 'string' ? parsed.delta : '');
       } else if (eventName === 'text_delta') {
         handlers.onDelta(typeof parsed.delta === 'string' ? parsed.delta : '');
       } else if (eventName === 'memory_updated') {

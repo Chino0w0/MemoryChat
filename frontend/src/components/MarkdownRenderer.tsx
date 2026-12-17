@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 type BlockNode =
@@ -309,7 +309,7 @@ interface MarkdownRendererProps {
  * Pure React element Markdown & fenced code block renderer.
  * Every text fragment is mounted as a safe React text node with zero raw HTML injection.
  */
-export function MarkdownRenderer({ content, streaming, onImageClick }: MarkdownRendererProps) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({ content, streaming, onImageClick }: MarkdownRendererProps) {
   if (!content) {
     return streaming ? (
       <span className="inline-block text-sm animate-pulse" style={{ color: 'var(--mc-fg-muted)' }}>
@@ -429,4 +429,4 @@ export function MarkdownRenderer({ content, streaming, onImageClick }: MarkdownR
       })}
     </div>
   );
-}
+});

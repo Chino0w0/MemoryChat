@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import { api, ChatRejected, isAbortError } from '../../api';
 import { ABOUT_ME_SPACE_ID, mergePersonas, resolveActivePersona } from '../../personas';
 import { resolveActiveTone } from '../../tones';
-import type { ChatMessage, Conversation, NoteSection, NoteSuggestion, PendingImageAttachment, ToolCallEvent } from '../../types';
+import type { ChatMessage, Conversation, MessageAttachment, NoteSection, NoteSuggestion, PendingImageAttachment, ToolCallEvent } from '../../types';
 import { revokePendingImages } from '../../utils/imageAttachment';
 import { available, routeIssue } from '../modelRouting';
 import type { ChatStore } from '../useChatStore';
@@ -39,7 +39,16 @@ export interface ConversationSlice {
   startNewConversation: () => Promise<void>;
   renameConversation: (convId: string, title: string) => Promise<void>;
   removeConversation: (convId: string) => Promise<void>;
-  sendMessage: (content: string, accepted?: () => void, pendingImages?: PendingImageAttachment[]) => Promise<void>;
+  sendMessage: (
+    content: string,
+    accepted?: () => void,
+    pendingImages?: PendingImageAttachment[],
+    reuseAttachments?: MessageAttachment[],
+  ) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
+  editAndResendMessage: (userMessageId: string, nextContent: string) => Promise<void>;
+  regenerateFromAssistant: (assistantMessageId: string) => Promise<void>;
+  retryMessage: (messageId: string) => Promise<void>;
   stopStreaming: () => void;
   undoAutoNoteUpdate: (note: NoteSection, messageId: string) => Promise<void>;
   reloadView: () => Promise<void>;
@@ -52,6 +61,42 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
   let serial = 0;
   const queues = new Map<string, SettingsQueue>();
   const undoingNotes = new Set<string>();
+  let mutatingMessages = false;
+  // 发送前统一校验模型路由与人格排除维度，避免编辑重发时先删库后因校验失败中断。
+  const prepareSendContext = (state: ChatStore) => {
+    const spacesEnabled = state.health?.features?.spaces === true;
+    const persona = resolveActivePersona(state.presets, state.activePersonaId, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
+    const tone = resolveActiveTone(state.activeToneId, state.toneOverrides, state.customTones);
+    const toneStyle = tone.prompt.trim() ? Array.from(tone.prompt.trim()).slice(0, 1500).join('') : '';
+    const activeNotes = new Set(state.noteSections.filter(note => note.status === 'active').map(note => note.id));
+    const configuredExclusions = state.excludedNoteIdsByPersona[persona.id] ?? [];
+    const excludedNoteIds = spacesEnabled ? [...new Set(configuredExclusions)].filter(id => activeNotes.has(id)) : [];
+    if (excludedNoteIds.length > 200) {
+      state.setNotice('当前性格隐藏的维度超过 200 项上限，请先在「关于我.md」重新开启部分维度。');
+      return null;
+    }
+    if (spacesEnabled && !state.incognito && configuredExclusions.length && !state.aboutMeNotesReady) {
+      state.setNotice('「关于我.md」未读取完成，暂不能确认隐藏的维度。请稍后重试。');
+      void state.refreshNotes().catch(() => {});
+      return null;
+    }
+    const issue = routeIssue(state.providers, state.selectedProviderId, state.selectedModel, state.worker, state.incognito);
+    if (issue) {
+      set({ notice: issue, settingsOpen: true });
+      return null;
+    }
+    return { spacesEnabled, persona, toneStyle, excludedNoteIds };
+  };
+  const syncRetractedMemory = () => {
+    const currentState = get();
+    if (currentState.health?.features?.spaces === true) {
+      void currentState.refreshNotes().catch(() => {});
+      void currentState.refreshEpisodes().catch(() => {});
+    } else {
+      void currentState.refreshMemories().catch(() => {});
+    }
+    if (currentState.drawerOpen) runtime.refreshHealth();
+  };
   const newConversationBinding = (state: ChatStore) => {
     const persona = resolveActivePersona(state.presets, state.activePersonaId, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
     return {
@@ -174,7 +219,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
     stopStreaming: () => {
       get().abortController?.abort();
       set(s => ({ streaming: false, abortController: null, notice: '已停止接收。聊天记录以重新读取的结果为准。',
-        messages: s.messages.map(m => m.streaming ? { ...m, streaming: false, deliveryNote: '已停止接收' } : m) }));
+        messages: s.messages.map(m => m.streaming ? { ...m, streaming: false, reasoning_streaming: false, deliveryNote: '已停止接收' } : m) }));
     },
     undoAutoNoteUpdate: async (note, messageId) => {
       const state = get();
@@ -208,28 +253,94 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
         undoingNotes.delete(note.id);
       }
     },
-    sendMessage: async (raw, accepted, pendingImages = []) => {
+    deleteMessage: async messageId => {
+      const state = get();
+      const convId = state.activeConvId;
+      if (!convId || state.streaming || state.loading || mutatingMessages) return;
+      const target = state.messages.find(m => m.id === messageId);
+      if (!target) return;
+      if (target.id.startsWith('local-')) {
+        set(s => ({ messages: s.messages.filter(m => m.id !== messageId) }));
+        return;
+      }
+      mutatingMessages = true;
+      try {
+        const res = await api.deleteMessage(convId, messageId, { includeFollowing: false });
+        const removed = new Set(res.deleted_ids);
+        if (get().activeConvId === convId) {
+          set(s => ({ messages: s.messages.filter(m => !removed.has(m.id)) }));
+        }
+        syncRetractedMemory();
+      } catch (err) {
+        runtime.fail('删除消息失败：', err);
+      } finally {
+        mutatingMessages = false;
+      }
+    },
+    editAndResendMessage: async (userMessageId, nextContent) => {
+      const state = get();
+      const convId = state.activeConvId;
+      if (!convId || state.streaming || state.loading || state.loadFailed || mutatingMessages) return;
+      const idx = state.messages.findIndex(m => m.id === userMessageId && m.role === 'user');
+      if (idx < 0) return;
+      const target = state.messages[idx];
+      const trimmed = nextContent.trim();
+      const targetAttachments = target.attachments ?? [];
+      if (!trimmed && targetAttachments.length === 0) return;
+      if (!prepareSendContext(state)) return;
+      if (target.id.startsWith('local-')) {
+        set(s => ({ messages: s.messages.slice(0, idx) }));
+        await get().sendMessage(trimmed, undefined, [], targetAttachments);
+        return;
+      }
+      mutatingMessages = true;
+      let preserved: MessageAttachment[] = [];
+      let truncated = false;
+      try {
+        const res = await api.deleteMessage(convId, target.id, {
+          includeFollowing: true,
+          keepAttachments: targetAttachments.length > 0,
+        });
+        const removed = new Set(res.deleted_ids);
+        if (get().activeConvId !== convId) return;
+        set(s => ({ messages: s.messages.filter(m => !removed.has(m.id)) }));
+        preserved = targetAttachments.filter(att => res.preserved_attachment_ids.includes(att.id));
+        syncRetractedMemory();
+        truncated = true;
+      } catch (err) {
+        runtime.fail('编辑重发失败：', err);
+      } finally {
+        mutatingMessages = false;
+      }
+      if (truncated && get().activeConvId === convId) {
+        await get().sendMessage(trimmed, undefined, [], preserved);
+      }
+    },
+    regenerateFromAssistant: async assistantMessageId => {
+      const state = get();
+      const idx = state.messages.findIndex(m => m.id === assistantMessageId && m.role === 'assistant');
+      if (idx <= 0) return;
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        if (state.messages[i].role === 'user') {
+          await get().editAndResendMessage(state.messages[i].id, state.messages[i].content);
+          return;
+        }
+      }
+    },
+    retryMessage: async messageId => {
+      const target = get().messages.find(m => m.id === messageId);
+      if (!target) return;
+      if (target.role === 'assistant') await get().regenerateFromAssistant(target.id);
+      else if (target.role === 'user') await get().editAndResendMessage(target.id, target.content);
+    },
+    sendMessage: async (raw, accepted, pendingImages = [], reuseAttachments = []) => {
       const state = get(), content = raw.trim();
       const images = pendingImages.slice(0, 4);
-      if ((!content && images.length === 0) || state.streaming || state.loading || state.loadFailed) return;
-      const spacesEnabled = state.health?.features?.spaces === true;
-      const persona = resolveActivePersona(state.presets, state.activePersonaId, ABOUT_ME_SPACE_ID, state.builtinPersonaOverrides);
-      const tone = resolveActiveTone(state.activeToneId, state.toneOverrides, state.customTones);
-      const toneStyle = tone.prompt.trim() ? Array.from(tone.prompt.trim()).slice(0, 1500).join('') : '';
-      const activeNotes = new Set(state.noteSections.filter(note => note.status === 'active').map(note => note.id));
-      const configuredExclusions = state.excludedNoteIdsByPersona[persona.id] ?? [];
-      const excludedNoteIds = spacesEnabled ? [...new Set(configuredExclusions)].filter(id => activeNotes.has(id)) : [];
-      if (excludedNoteIds.length > 200) {
-        state.setNotice('当前性格隐藏的维度超过 200 项上限，请先在「关于我.md」重新开启部分维度。');
-        return;
-      }
-      if (spacesEnabled && !state.incognito && configuredExclusions.length && !state.aboutMeNotesReady) {
-        state.setNotice('「关于我.md」未读取完成，暂不能确认隐藏的维度。请稍后重试。');
-        void state.refreshNotes().catch(() => {});
-        return;
-      }
-      const issue = routeIssue(state.providers, state.selectedProviderId, state.selectedModel, state.worker, state.incognito);
-      if (issue) { set({ notice: issue, settingsOpen: true }); return; }
+      const reused = reuseAttachments.slice(0, 4);
+      if ((!content && images.length === 0 && reused.length === 0) || state.streaming || state.loading || state.loadFailed) return;
+      const prepared = prepareSendContext(state);
+      if (!prepared) return;
+      const { spacesEnabled, persona, toneStyle, excludedNoteIds } = prepared;
       const controller = new AbortController(), epoch = runtime.view, seq = ++serial;
       let convId = state.activeConvId, saved = false;
       let userId = 'local-user-' + seq, asstId = 'local-asst-' + seq;
@@ -273,16 +384,17 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
           }
           uploadedAttachments = succeeded;
         }
+        const allAttachments = [...reused, ...uploadedAttachments].slice(0, 4);
         accepted?.();
         revokePendingImages(images);
         set(s => ({ messages: [...s.messages,
-          { id: userId, clientKey: userId, conversation_id: id, role: 'user', content, attachments: uploadedAttachments,
+          { id: userId, clientKey: userId, conversation_id: id, role: 'user', content, attachments: allAttachments,
             memory_refs: [], memory_events: [] },
           { id: asstId, clientKey: asstId, conversation_id: id, role: 'assistant', content: '', model_used: state.selectedModel,
-            streaming: true, memory_refs: [], memory_events: [], space_id: get().activeSpaceId },
+            streaming: true, reasoning_streaming: false, memory_refs: [], memory_events: [], space_id: get().activeSpaceId },
         ] }));
         await api.streamChat({ conversation_id: id, content, provider_id: state.selectedProviderId, model: state.selectedModel,
-          ...(uploadedAttachments.length > 0 ? { attachment_ids: uploadedAttachments.map(attachment => attachment.id) } : {}),
+          ...(allAttachments.length > 0 ? { attachment_ids: allAttachments.map(attachment => attachment.id) } : {}),
           memory_enabled: !state.incognito, active_skills: state.activeSkills, top_k: state.topK, threshold: state.threshold,
           ...(spacesEnabled ? {
             emit_synergy_events: true, auto_apply_notes: true, preset_id: persona.presetId ?? '',
@@ -291,7 +403,13 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
           ...(toneStyle ? { tone_style: toneStyle } : {}),
           ...(!state.incognito && state.worker.mode === 'fixed' ? { worker_provider_id: state.worker.providerId, worker_model: state.worker.model } : {}),
         }, {
-          onDelta: delta => { if (!saved && foreground()) update(asstId, m => ({ ...m, content: m.content + delta })); },
+          onReasoningDelta: delta => {
+            if (!delta || saved || !foreground()) return;
+            update(asstId, m => ({ ...m, reasoning: (m.reasoning ?? '') + delta, reasoning_streaming: true }));
+          },
+          onDelta: delta => {
+            if (!saved && foreground()) update(asstId, m => ({ ...m, content: m.content + delta, reasoning_streaming: false }));
+          },
           onContext: (items, info) => {
             if (!saved && foreground()) update(asstId, m => ({ ...m, memory_refs: items,
               retrieval_mode: info?.retrieval_mode, retrieval_latency_ms: info?.retrieval_latency_ms,
@@ -328,7 +446,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
           onDone: payload => {
             if (saved || !foreground()) return;
             saved = true;
-            update(asstId, m => ({ ...m, id: payload?.message_id || m.id, model_used: payload?.model || m.model_used, streaming: false, turn_id: payload?.turn_id, delivery_status: 'complete' }));
+            update(asstId, m => ({ ...m, id: payload?.message_id || m.id, model_used: payload?.model || m.model_used, streaming: false, reasoning_streaming: false, turn_id: payload?.turn_id, delivery_status: 'complete' }));
             update(userId, m => ({ ...m, id: payload?.source_message_id || m.id, turn_id: payload?.turn_id, delivery_status: 'complete' }));
             asstId = payload?.message_id || asstId; userId = payload?.source_message_id || userId;
             set(s => ({ streaming: false, abortController: null, conversations: s.conversations.map(c =>
@@ -353,7 +471,7 @@ export function createConversationSlice(runtime: SpaceRuntime, set: Parameters<S
             const rejected = err instanceof ChatRejected;
             const notice = (rejected || !convId ? '发送失败：' : '保存状态未确认：') + describeError(err);
             set({ notice });
-            update(asstId, m => ({ ...m, id: rejected && err.ids?.assistant || m.id, streaming: false,
+            update(asstId, m => ({ ...m, id: rejected && err.ids?.assistant || m.id, streaming: false, reasoning_streaming: false,
               turn_id: rejected ? err.ids?.turn : undefined, deliveryNote: rejected ? err.message : '未收到保存确认', delivery_status: rejected ? 'failed' : undefined }));
             update(userId, m => ({ ...m, id: rejected && err.ids?.user || m.id,
               turn_id: rejected ? err.ids?.turn : undefined, delivery_status: rejected ? 'failed' : undefined }));

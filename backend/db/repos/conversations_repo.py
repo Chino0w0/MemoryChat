@@ -128,6 +128,73 @@ class ConversationsRepo(SQLiteConnection):
             cur = conn.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
         return cur.rowcount > 0
 
+    def delete_message(self, conv_id: str, msg_id: str, *, include_following: bool = False) -> list[str]:
+        """删除单条消息（或连同其后所有消息），同步撤回关联经历与派生自动笔记。"""
+        with self._connect(write=True) as conn:
+            target = conn.execute(
+                "SELECT rowid, id, turn_id FROM messages WHERE conversation_id = ? AND id = ?",
+                (conv_id, msg_id),
+            ).fetchone()
+            if target is None:
+                return []
+            if include_following:
+                rows = conn.execute(
+                    "SELECT id, turn_id FROM messages WHERE conversation_id = ? AND rowid >= ? ORDER BY rowid ASC",
+                    (conv_id, target["rowid"]),
+                ).fetchall()
+            else:
+                rows = [target]
+            deleted_ids = [str(row["id"]) for row in rows]
+            turn_ids = sorted({str(row["turn_id"]) for row in rows if row["turn_id"]})
+            id_placeholders = ",".join("?" for _ in deleted_ids)
+
+            if self._schema_status(conn) == "current":
+                conditions = [
+                    f"user_message_id IN ({id_placeholders})",
+                    f"assistant_message_id IN ({id_placeholders})",
+                ]
+                ep_params: list[Any] = [conv_id, *deleted_ids, *deleted_ids]
+                if turn_ids:
+                    turn_placeholders = ",".join("?" for _ in turn_ids)
+                    conditions.append(f"turn_id IN ({turn_placeholders})")
+                    ep_params.extend(turn_ids)
+                episodes = conn.execute(
+                    f"SELECT space_id, id FROM episodes WHERE conversation_id = ? AND ({' OR '.join(conditions)})",
+                    ep_params,
+                ).fetchall()
+                if episodes:
+                    ep_pairs = [(str(row["space_id"]), str(row["id"])) for row in episodes]
+                    retract_episode_dependents(conn, ep_pairs)
+                    ep_placeholders = ",".join("?" for _ in ep_pairs)
+                    conn.execute(
+                        f"DELETE FROM episodes WHERE id IN ({ep_placeholders})",
+                        [ep_id for _, ep_id in ep_pairs],
+                    )
+
+            # 若滚动摘要覆盖范围包含本次被删消息，直接清理该条摘要，避免后续窗口错位。
+            conn.execute(
+                """DELETE FROM session_summaries
+                   WHERE conversation_id = ?
+                     AND EXISTS (
+                         SELECT 1 FROM messages m
+                         WHERE m.id = session_summaries.covered_until_msg_id
+                           AND m.conversation_id = session_summaries.conversation_id
+                           AND m.rowid >= ?
+                     )""",
+                (conv_id, target["rowid"]),
+            )
+            conn.execute(
+                f"UPDATE memories SET publication_state = 'discarded' "
+                f"WHERE source_message_id IN ({id_placeholders}) AND publication_state = 'staged'",
+                deleted_ids,
+            )
+            conn.execute(
+                f"DELETE FROM messages WHERE conversation_id = ? AND id IN ({id_placeholders})",
+                [conv_id, *deleted_ids],
+            )
+            conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (utc_now(), conv_id))
+        return deleted_ids
+
     @staticmethod
     def _row_to_conversation(row: sqlite3.Row) -> ConversationRecord:
         return ConversationRecord(

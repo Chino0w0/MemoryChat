@@ -141,7 +141,8 @@ md=f'''# 计算机应用综合实习报告
 
 - 学院：华南农业大学数学与信息学院
 - 指导老师：梁 云
-- 班级：[待填写]；姓名：[待填写]；学号：[待填写]；专业：[待填写]
+- 班级：计算机2班；姓名：王良辰；学号：202325310220；专业：计算机科学与技术
+- GitHub 仓库：https://github.com/Chino0w0/MemoryChat
 - 提交时间：2026 年 12 月 20 日
 
 > 本文为 Markdown 正本。量化指标只取自 `ml_experiments/reports/*.json` 与 `docs/06-实机养号与记忆系统评测报告.md`。整库 ZIP 备份、`/` 快捷指令、`source_quote` 透出列为今日轻增强说明，不把未在 JSON 中量化的计划项冒充实验结果。
@@ -250,9 +251,9 @@ p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('计�
 for _ in range(2): doc.add_paragraph()
 p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('基于大小模型协同的透明长期记忆对话系统\nMemoryChat 的设计与实现'); font(r,18,True)
 for _ in range(4): doc.add_paragraph()
-table(doc,['项目','填写内容'],[['指导老师','梁 云'],['班级','[待填写]'],['姓名','[待填写]'],['学号','[待填写]'],['专业','[待填写]'],['提交时间','2026 年 12 月 20 日']]); doc.add_page_break()
+table(doc,['项目','填写内容'],[['指导老师','梁 云'],['班级','计算机2班'],['姓名','王良辰'],['学号','202325310220'],['专业','计算机科学与技术'],['GitHub 仓库','https://github.com/Chino0w0/MemoryChat'],['提交时间','2026 年 12 月 20 日']]); doc.add_page_break()
 heading(doc,'实习报告评分表',1)
-table(doc,['学院','实习类型','学生信息'],[['数学与信息学院','☑综合性','姓名/学号/班级：[待填写]']])
+table(doc,['学院','实习类型','学生信息'],[['数学与信息学院','☑综合性','计算机2班 / 202325310220 / 王良辰 / 计算机科学与技术']])
 body(doc,'自我评价：本项目完成了从需求分析、架构设计、前后端实现、数据库持久化、大小模型协同、接口参数校验到离线与真机实证的完整闭环。核心创新是将 MemoryGate-LR/RBT3 门控、bge-small-zh-v1.5 + SQLite FTS5 混合检索和可读可撤销的 关于我.md 画像结合，并通过 KV 前缀缓存动静分离降低多轮成本。代码模块化组织，核心函数有中文注释，REST/SSE 接口参数和返回事件逐项说明；评测覆盖门控 F1、难负例拦截、空间隔离、原话回捞、成本节省和真机记忆演化。全部设计、实现、调试和报告材料由本人独立完成，并对未达门禁的性能项如实记录。')
 table(doc,['评分关注项','报告对应内容'],[['功能完成度','多性格记忆、图片附件、P0.1 消息操作、流式推理展示'],['算法创新','LR/RBT3 门控、BGE+FTS5+RRF、KV 前缀缓存'],['注释与接口说明','2.3 接口参数表、2.4 算法注释规范'],['实证评测','四张真实图表、四个 JSON 报告和真机报告交叉核对'],['独立完成','从模块实现到实验、复盘和报告构建均独立完成']]); doc.add_page_break()
 heading(doc,'目录',1)
@@ -275,7 +276,16 @@ for line in ['# 动态召回只放当前用户消息前，保持 system 前缀�
     r=code.add_run(line+'\n'); font(r,9,False,'374151')
 doc.add_page_break()
 heading(doc,'三、功能展示与大小模型对比评测',1); heading(doc,'3.1 系统主要功能与运行界面说明',2); body(doc,'以下仅保留真实截图插入位置，不伪造仓库中不存在的截图。')
-for x in ['主界面.png；建议展示侧栏、会话区、流式回复','模型设置.png；建议展示服务商、模型选择和请求预览','关于我_md_溯源.png；建议展示维度、版本、source_quote','多模态灯箱.png；建议展示图片上传、缩略图和全屏灯箱','思维链折叠卡.png；建议展示 reasoning 卡展开/收起']: body(doc,'[截图占位：'+x+']',WD_ALIGN_PARAGRAPH.LEFT,9.5)
+real_shots = [
+    (Path(r'C:\Users\Administrator\.gemini\antigravity\brain\b9ca1539-29b6-4eed-93b6-e19341fff557\browser_evidence\421a228f-121b-447d-90ae-eda0054a1110\final_step_50.png'), '图 3-1 主界面对话区（粘性滚动「回到底部」、编辑/删除操作与引用来源）'),
+    (Path(r'C:\Users\Administrator\.gemini\antigravity\brain\b9ca1539-29b6-4eed-93b6-e19341fff557\browser_evidence\24a3d2bc-b839-4b78-a432-102c07bb388c\final_step_14.png'), '图 3-2 关于我.md 大屏阅读器（12 个自动学习维度、可读开关与 source_quote 原文溯源）'),
+]
+for shot_path, shot_cap in real_shots:
+    if shot_path.is_file():
+        image(doc, shot_path, shot_cap)
+    else:
+        body(doc, '[截图占位：' + shot_cap + ']', WD_ALIGN_PARAGRAPH.LEFT, 9.5)
+for x in ['多模态灯箱.png；建议按需补充图片上传与全屏灯箱截图','思维链折叠卡.png；建议按需补充 reasoning 卡展开/收起截图']: body(doc,'[截图占位：'+x+']',WD_ALIGN_PARAGRAPH.LEFT,9.5)
 heading(doc,'3.2 透明自演化画像、性格隔离与语气预设',2); body(doc,'关于我.md 由 0 次手工编辑的真机对话自然养成。终版实测核心长期特质召回 10/10、噪音拦截 14/14、同主题更新 4/4、否定极性 1/1、空白会话盲测 3/3、性格可见性隔离 100%。画像采用 source_quote 溯源，版本演化优先原地合并而不是产生近义重复。多性格只改变可见维度和风格，语气预设与记忆正交叠加。')
 heading(doc,'3.3 大模型与小模型对比分析',2); heading(doc,'3.3.1 门控与检索量化结果',3)
 table(doc,['指标','规则基线','MemoryGate-LR','RBT3','方案 A 离线协同'],[['测试 Macro-F1',f"{h['test_macro_f1_rule_baseline']:.4f}",f"{h['test_macro_f1_memory_gate_lr']:.4f}",f"{rbt['fine_tuned_rbt3']['test_macro_f1']:.4f}",'1.0000（40/40 严格通过）'],['测试准确率',f"{rbt['rule_keyword']['test_accuracy']:.4f}",f"{lr_best['accuracy']:.4f}",f"{rbt['fine_tuned_rbt3']['test_accuracy']:.4f}",'—'],['难负例拦截率',pct(rbt['rule_keyword']['hard_negative_interception_rate']),pct(rbt['memory_gate_lr']['hard_negative_interception_rate']),pct(rbt['fine_tuned_rbt3']['hard_negative_interception_rate']),'—'],['单轮 P95 延迟',f"{rbt['rule_keyword']['single_turn_p95_ms']:.4f} ms",f"{rbt['memory_gate_lr']['single_turn_p95_ms']:.4f} ms",f"{rbt['fine_tuned_rbt3']['single_turn_p95_ms']:.4f} ms",f"BGE {h['single_turn_bge_retrieval_latency_ms']:.3f} ms"],['画像召回率','0.0168','—','—','1.0000（35/35）'],['整理 LLM 调用节省','—','—','—',pct(synergy['memory_organizer_call_saving_rate'])]])
@@ -287,7 +297,7 @@ doc.add_page_break()
 heading(doc,'四、总结',1); heading(doc,'4.1 心得收获',2); body(doc,'本项目让我认识到，个人记忆系统的难点不在于接入一个聊天 API，而在于定义记忆边界、保持可解释性并用实证验证演化是否可靠。小模型将大模型从每轮硬抽取中解放出来，SQLite 提供可审计、可撤销和可迁移的本地数据主权。')
 heading(doc,'4.2 排查复盘',2); body(doc,'KV 前缀缓存从 0.0%（0/6,682）提升到 97.72%（6,528/6,680）；RBT3 概率分裂死区通过合并 profile/episodic 概率修复；SSE 推理流使用 fail-closed 密钥回显拦截，reasoning_delta 不落库；P0 维度隔离泄漏来自跨会话 episodes 绕过 excluded_note_ids，修复后按性格可见性隔离与未知拒答达到 100%。')
 heading(doc,'4.3 不足与改进方向',2); body(doc,'不同文档存在性能口径差异；本报告按指定 JSON 与实机报告优先，未将目标值当作实测值。后续应优化万级向量索引和热态 P95，为滚动摘要增加二次折叠，冻结 60+ 轮养号脚本与 15+ 条盲测探针作为 CI 黄金集，并补充真实截图和录屏材料。')
-heading(doc,'附录 1——录制视频',1); body(doc,'视频文件名规范：学号姓名（不含符号）；目标时长 10–12 分钟，任务书允许范围为 7–14 分钟。')
+heading(doc,'附录 1——录制视频',1); body(doc,'视频文件名规范：202325310220王良辰；成片为 12 秒露脸开场 + 10 分 13 秒无黑边演示与代码讲解，总时长约 10 分 26 秒（1440×810，30 fps），符合任务书 7–14 分钟要求。GitHub 仓库：https://github.com/Chino0w0/MemoryChat。')
 table(doc,['时间','内容'],[['0:00–1:00','运行环境与前后端启动'],['1:00–2:30','架构图与大小模型分工'],['2:30–5:30','对话、自动画像、性格隔离、多模态和 P0.1'],['5:30–9:30','五个核心模块代码讲解'],['9:30–10:40','四张评测图与指标'],['10:40–11:20','总结与收尾']])
 heading(doc,'附录 2——源代码',1); body(doc,'精简目录树：backend/（FastAPI、记忆、数据库、模型接入）；frontend/（React + TypeScript + Vite）；ml_experiments/（训练、检索协同回归、图表）；docs/report/（本报告与构建脚本）。')
 table(doc,['核心文件','职责'],[['backend/ml/gate_service.py','LR/RBT3 门控、第三人称过滤、概率分裂修复'],['backend/memory/hybrid_index.py','BGE + FTS5 + RRF 混合检索'],['backend/memory/context_builder.py','稳定前缀、动态召回、热缓存'],['backend/memory/turn_organizer.py','静默学习、压缩、原话溯源、原地合并'],['backend/routers/chat.py','SSE 流、记忆上下文和 reasoning 事件'],['frontend/src/store/slices/conversationSlice.ts','编辑重发、重生成、删除和重试']])
@@ -301,12 +311,12 @@ for t in doc.tables:
                 for r in p.runs:
                     if r.text: font(r, r.font.size.pt if r.font.size else 9.2, r.bold)
 doc.save(DOCX)
-MD.open('a',encoding='utf-8',newline='\n').write(f'''\n## 3.3 大模型与小模型对比评测\n\n| 指标 | 规则基线 | MemoryGate-LR | RBT3 | 方案 A 离线协同 |\n|---|---:|---:|---:|---:|\n| 测试 Macro-F1 | {h["test_macro_f1_rule_baseline"]:.4f} | {h["test_macro_f1_memory_gate_lr"]:.4f} | {rbt["fine_tuned_rbt3"]["test_macro_f1"]:.4f} | 1.0000（40/40 严格通过） |\n| 测试准确率 | {rbt["rule_keyword"]["test_accuracy"]:.4f} | {lr_best["accuracy"]:.4f} | {rbt["fine_tuned_rbt3"]["test_accuracy"]:.4f} | — |\n| 难负例拦截率 | {pct(rbt["rule_keyword"]["hard_negative_interception_rate"])} | {pct(rbt["memory_gate_lr"]["hard_negative_interception_rate"])} | {pct(rbt["fine_tuned_rbt3"]["hard_negative_interception_rate"])} | — |\n| 单轮 P95 延迟 | {rbt["rule_keyword"]["single_turn_p95_ms"]:.4f} ms | {rbt["memory_gate_lr"]["single_turn_p95_ms"]:.4f} ms | {rbt["fine_tuned_rbt3"]["single_turn_p95_ms"]:.4f} ms | BGE {h["single_turn_bge_retrieval_latency_ms"]:.3f} ms |\n\n大模型适合开放式生成与结构化总结，小模型适合低成本过滤、分类、向量化和检索排序。方案 A 画像召回率 {h["group3_plan_a_recall_hit_rate"]:.3f}，整理调用节省 {pct(h["session_llm_extraction_call_saving_ratio"])}，总 token 节省 {pct(h["end_to_end_total_token_saving_ratio"])}。\n\n图表：`01_gate_confusion_matrix.png`、`02_gate_threshold_curve.png`、`03_retrieval_comparison.png`、`04_synergy_cost_and_accuracy.png`。\n\n# 四、总结\n\n个人记忆系统的难点在于定义记忆边界、保持可解释性并用实证验证演化是否可靠。小模型将大模型从每轮硬抽取中解放出来，SQLite 提供可审计、可撤销和可迁移的数据主权。\n\n排查复盘：KV 前缀缓存从 0.0%（0/6,682）提升到 97.72%（6,528/6,680）；RBT3 概率分裂死区通过合并 profile/episodic 概率修复；SSE 推理流使用 fail-closed 密钥回显拦截；P0 维度隔离泄漏修复后按性格可见性隔离与未知拒答达到 100%。\n\n不足与改进：不同文档存在性能口径差异，本报告按指定 JSON 与实机报告优先，未将目标值当作实测值；后续优化万级向量索引、滚动摘要二次折叠、CI 黄金集与实机截图。\n\n# 附录 1——录制视频\n\n视频文件名 `学号姓名`，目标时长 10–12 分钟。分段：0:00–1:00 环境；1:00–2:30 架构；2:30–5:30 功能；5:30–9:30 代码；9:30–10:40 图表；10:40–11:20 总结。\n\n# 附录 2——源代码\n\n`backend/ml/gate_service.py` 负责 LR/RBT3 门控；`backend/memory/hybrid_index.py` 负责 BGE+FTS5+RRF；`backend/memory/context_builder.py` 负责缓存；`backend/memory/turn_organizer.py` 负责静默学习与原话溯源；`backend/routers/chat.py` 负责 SSE；`frontend/src/store/slices/conversationSlice.ts` 负责消息操作。\n''')# machine self-check
+MD.open('a',encoding='utf-8',newline='\n').write(f'''\n## 3.3 大模型与小模型对比评测\n\n| 指标 | 规则基线 | MemoryGate-LR | RBT3 | 方案 A 离线协同 |\n|---|---:|---:|---:|---:|\n| 测试 Macro-F1 | {h["test_macro_f1_rule_baseline"]:.4f} | {h["test_macro_f1_memory_gate_lr"]:.4f} | {rbt["fine_tuned_rbt3"]["test_macro_f1"]:.4f} | 1.0000（40/40 严格通过） |\n| 测试准确率 | {rbt["rule_keyword"]["test_accuracy"]:.4f} | {lr_best["accuracy"]:.4f} | {rbt["fine_tuned_rbt3"]["test_accuracy"]:.4f} | — |\n| 难负例拦截率 | {pct(rbt["rule_keyword"]["hard_negative_interception_rate"])} | {pct(rbt["memory_gate_lr"]["hard_negative_interception_rate"])} | {pct(rbt["fine_tuned_rbt3"]["hard_negative_interception_rate"])} | — |\n| 单轮 P95 延迟 | {rbt["rule_keyword"]["single_turn_p95_ms"]:.4f} ms | {rbt["memory_gate_lr"]["single_turn_p95_ms"]:.4f} ms | {rbt["fine_tuned_rbt3"]["single_turn_p95_ms"]:.4f} ms | BGE {h["single_turn_bge_retrieval_latency_ms"]:.3f} ms |\n\n大模型适合开放式生成与结构化总结，小模型适合低成本过滤、分类、向量化和检索排序。方案 A 画像召回率 {h["group3_plan_a_recall_hit_rate"]:.3f}，整理调用节省 {pct(h["session_llm_extraction_call_saving_ratio"])}，总 token 节省 {pct(h["end_to_end_total_token_saving_ratio"])}。\n\n图表：`01_gate_confusion_matrix.png`、`02_gate_threshold_curve.png`、`03_retrieval_comparison.png`、`04_synergy_cost_and_accuracy.png`。\n\n# 四、总结\n\n个人记忆系统的难点在于定义记忆边界、保持可解释性并用实证验证演化是否可靠。小模型将大模型从每轮硬抽取中解放出来，SQLite 提供可审计、可撤销和可迁移的数据主权。\n\n排查复盘：KV 前缀缓存从 0.0%（0/6,682）提升到 97.72%（6,528/6,680）；RBT3 概率分裂死区通过合并 profile/episodic 概率修复；SSE 推理流使用 fail-closed 密钥回显拦截；P0 维度隔离泄漏修复后按性格可见性隔离与未知拒答达到 100%。\n\n不足与改进：不同文档存在性能口径差异，本报告按指定 JSON 与实机报告优先，未将目标值当作实测值；后续优化万级向量索引、滚动摘要二次折叠、CI 黄金集与实机截图。\n\n# 附录 1——录制视频\n\n视频文件名 `202325310220王良辰`，成片总时长约 10 分 26 秒（12 秒露脸开场 + 10 分 13 秒无黑边演示与讲解）。GitHub 仓库：https://github.com/Chino0w0/MemoryChat。\n\n# 附录 2——源代码\n\n`backend/ml/gate_service.py` 负责 LR/RBT3 门控；`backend/memory/hybrid_index.py` 负责 BGE+FTS5+RRF；`backend/memory/context_builder.py` 负责缓存；`backend/memory/turn_organizer.py` 负责静默学习与原话溯源；`backend/routers/chat.py` 负责 SSE；`frontend/src/store/slices/conversationSlice.ts` 负责消息操作。\n''')# machine self-check
 check=Document(DOCX); text='\n'.join(p.text for p in check.paragraphs)
 for t in check.tables: text+='\n'+'\n'.join(' | '.join(c.text for c in row.cells) for row in t.rows)
 shapes=len(check.inline_shapes); lines=[x for x in text.splitlines() if '[' in x and ']' in x]
 allowed=[x for x in lines if '[待填写]' in x or '[截图占位：' in x]
 unintended=[x for x in lines if x not in allowed]
 invalid=[x for x in ['NaN','undefined','***'] if x in text]
-assert not invalid, invalid; assert not unintended, unintended; assert shapes==5, shapes
+assert not invalid, invalid; assert not unintended, unintended; assert shapes==7, shapes
 print(json.dumps({'markdown':str(MD),'docx':str(DOCX),'architecture':str(ARCH),'paragraph_count':len(check.paragraphs),'table_count':len(check.tables),'inline_image_count':shapes,'allowed_placeholder_count':len(allowed),'unexpected_placeholder_count':len(unintended),'invalid_token_count':len(invalid),'font':font_name,'status':'ok'},ensure_ascii=False,indent=2))

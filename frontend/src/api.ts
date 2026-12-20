@@ -99,7 +99,33 @@ async function postProvider<T>(url: '/api/providers' | '/api/providers/test', pa
   }
 }
 
+export async function downloadBackup(): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch('/api/backup/export', { cache: 'no-store' });
+  } catch {
+    throw new Error('备份下载失败，请检查网络连接后重试。');
+  }
+  if (!response.ok) throw new Error(`备份导出失败（HTTP ${response.status}）。`);
+
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plain = disposition.match(/filename="([^"]+)"/i)?.[1] || disposition.match(/filename=([^;]+)/i)?.[1];
+  const filename = encoded ? decodeURIComponent(encoded) : (plain || 'memorychat-backup.zip');
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return filename;
+}
 export const api = {
+  downloadBackup,
   getHealth: () => request<HealthResponse>('/api/health'),
   getProviders: () => request<ModelProvider[]>('/api/providers'),
   getProviderPresets: () => request<ProviderPreset[]>('/api/providers/presets'),

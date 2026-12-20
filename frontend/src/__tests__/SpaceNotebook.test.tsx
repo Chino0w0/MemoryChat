@@ -18,7 +18,7 @@ const note: NoteSection = {
   previous_content: '旧正文', status: 'active', origin: 'manual',
 };
 const extra: NoteSection = { ...note, id: 'note-2', heading: '临时维度', content: '将归档', version: 1, previous_content: null };
-const autoNote: NoteSection = { ...extra, id: 'note-auto', heading: '近期关注', content: '喜欢先写测试', origin: 'auto' };
+const autoNote: NoteSection = { ...extra, id: 'note-auto', heading: '近期关注', content: '喜欢先写测试', origin: 'auto', source_quote: '我最近喜欢先写测试' };
 const suggestion: NoteSuggestion = {
   id: 'suggestion-1', space_id: 'coding', action: 'add', heading: '工程约定',
   proposed_content: '保持测试可重复', source_quote: '以后测试要可重复', status: 'pending',
@@ -348,17 +348,20 @@ describe('关于我.md 与 AI 性格', () => {
   });
 
   it.each(['archive', 'undo', 'modified'] as const)('SSE 自动更新轻回执、定位和撤销分支：%s', async action => {
-    const learned = action === 'undo' ? { ...note, version: 3, content: '自动更新正文', previous_content: note.content } : autoNote;
+    const learned = action === 'undo' ? { ...note, version: 3, content: '自动更新正文', previous_content: note.content, origin: 'auto' as const, source_quote: '我最近喜欢先写测试' } : autoNote;
     const calls = mockBackend({ automatic: learned });
     await mount();
     post();
     const receipt = await screen.findByText(`✦ 已自动更新 关于我.md · 「${learned.heading}」`);
     expect(await screen.findByText('门控拦截闲聊 · 省去大模型整理')).toBeVisible();
+    expect(screen.getByText('原话：“我最近喜欢先写测试”')).toBeVisible();
+    expect(screen.getByTitle('我最近喜欢先写测试')).toBeVisible();
     expect(screen.getByText('BGE+FTS5')).toBeVisible();
     expect(store().noteSections.find(item => item.id === learned.id)).toMatchObject({ version: learned.version });
     fireEvent.click(button('看看改了什么'));
     const modal = within(screen.getByRole('dialog', { name: '关于我.md · 大屏阅读器' }));
     expect(modal.getByRole('heading', { name: learned.heading }).closest('article')).toHaveFocus();
+    expect(modal.getByText('原话：“我最近喜欢先写测试”')).toBeVisible();
     fireEvent.click(modal.getByRole('button', { name: '关闭关于我.md 阅读器' }));
     if (action === 'modified') await act(async () => store().updateNoteSection(learned, { content: '手工修改' }));
     fireEvent.click(within(receipt.parentElement!).getByRole('button', { name: '撤销' }));
@@ -371,6 +374,14 @@ describe('关于我.md 与 AI 性格', () => {
       expect(store().noteSections.find(item => item.id === learned.id)?.content).toBe('手工修改');
       expect(screen.getByText(/该小节已被你修改/)).toBeVisible();
     }
+  });
+
+  it('空或缺失原话不渲染溯源提示，手动笔记也不显示原话', async () => {
+    const emptyQuote = { ...autoNote, id: 'note-empty-quote', source_quote: '   ' };
+    const missingQuote = { ...autoNote, id: 'note-missing-quote', source_quote: undefined };
+    mockBackend({ initialNotes: [note, emptyQuote, missingQuote] });
+    await mount();
+    expect(screen.queryByText(/原话：/)).toBeNull();
   });
 
   it('全文解析不会把围栏代码里的二级标题拆成新维度', () => {

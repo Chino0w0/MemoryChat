@@ -17,6 +17,7 @@ from ml.embedder import MemoryEmbedder
 from ml.gate_service import GateService
 from stream_lifecycle import FinalizerPool
 
+from .backup import build_backup_router
 from .chat import build_chat_router
 from .conversations import build_conversations_router
 from .documents import build_documents_router
@@ -44,6 +45,7 @@ def build_api_router(
     attachment_store: AttachmentStore | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api")
+    router.include_router(build_backup_router(repo, attachment_store))
     router.include_router(build_health_router(repo, embedder, pipeline, gate_service=gate_service))
     router.include_router(build_providers_router(repo, llm))
     if attachment_store is not None:

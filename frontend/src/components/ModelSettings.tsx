@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { isOfficialDeepSeek } from '../deepseek';
+import { api } from '../api';
 import { useChatStore } from '../store/useChatStore';
 import { PROVIDER_REMOVED_NOTICE } from '../store/slices/providerSlice';
 import type { ModelProvider } from '../types';
@@ -19,6 +20,8 @@ export function ModelSettings() {
   const initialChatBinding = useChatStore(s => !s.selectedProviderId && !s.selectedModel && !s.messages.length);
   const [draft, setDraft] = useState(() => newDraft());
   const [tab, setTab] = useState<'connect' | 'worker'>('connect');
+  const [backupState, setBackupState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [backupMessage, setBackupMessage] = useState('');
   const wasOpen = useRef(false);
   const lastSavedId = useRef<string>();
 
@@ -78,6 +81,21 @@ export function ModelSettings() {
   const storage = health?.storage;
   const readOnly = storage?.writable === false || Boolean(storage?.status && storage.status !== 'current');
   const autoFocusKey = Boolean(draft.provider && isOfficialDeepSeek(draft.provider.base_url) && !draft.provider.has_key);
+
+  const exportBackup = async () => {
+    if (backupState === 'loading') return;
+    setBackupState('loading');
+    setBackupMessage('');
+    try {
+      const filename = await api.downloadBackup();
+      setBackupState('success');
+      setBackupMessage(`备份已下载：${filename}`);
+    } catch (error) {
+      setBackupState('error');
+      setBackupMessage(error instanceof Error ? error.message : '备份导出失败，请稍后重试。');
+    }
+  };
+
 
   return (
     <dialog
@@ -147,6 +165,14 @@ export function ModelSettings() {
       <div role="tabpanel" hidden={tab !== 'worker'} className={tab === 'worker' ? 'mc-settings-body overflow-y-auto' : 'hidden'}>
         <WorkerSettings />
       </div>
+
+      <footer className="border-t px-4 py-3" style={{ borderColor: 'var(--mc-border)' }}>
+        <button type="button" onClick={() => void exportBackup()} disabled={backupState === 'loading'} className="px-3 py-2 rounded-lg border text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" style={{ borderColor: 'var(--mc-border)' }}>
+          {backupState === 'loading' ? '导出中…' : '导出本地备份（ZIP）'}
+        </button>
+        <p className="mt-2 text-xs" style={{ color: 'var(--mc-fg-muted)' }}>备份含个人记忆与 API Key，请妥善保存，勿上传公开仓库。</p>
+        {backupMessage && <p role={backupState === 'error' ? 'alert' : 'status'} className="mt-1 text-xs">{backupMessage}</p>}
+      </footer>
     </dialog>
   );
 }

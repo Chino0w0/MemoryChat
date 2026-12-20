@@ -6,6 +6,7 @@ import { available, routeIssue } from '../../store/modelRouting';
 import { useChatStore } from '../../store/useChatStore';
 import { MAX_IMAGES_PER_MESSAGE, prepareImageFile, revokePendingImages } from '../../utils/imageAttachment';
 import type { PendingImageAttachment } from '../../types';
+import { filterSlashCommands, type SlashCommand } from '../../slashCommands';
 
 interface BrowserSpeechRecognitionResult {
   0: { transcript: string };
@@ -46,6 +47,9 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
   const [pendingImages, setPendingImages] = useState<PendingImageAttachment[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [listening, setListening] = useState(false);
+  const [isComposing, setIsComposing] = useState(false);
+  const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const skillsPopoverRef = useRef<HTMLDivElement | null>(null);
   const tonePopoverRef = useRef<HTMLDivElement | null>(null);
@@ -55,6 +59,7 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingImagesRef = useRef<PendingImageAttachment[]>([]);
   const recognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(null);
+  const slashListRef = useRef<HTMLDivElement | null>(null);
 
   const {
     incognito, streaming, providers, selectedProviderId, selectedModel, worker, drawerOpen,
@@ -75,6 +80,13 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
     : memories.filter(memory => memory.is_enabled && memory.recall_origin !== 'unreviewed').length;
   const popoverPositionClass = placement === 'docked' ? 'bottom-full mb-2 left-0' : 'top-full mt-2 left-0';
   const canSend = Boolean(input.trim() || pendingImages.length > 0);
+  // 仅在输入框开头的无空格斜杠草稿中显示快捷指令。
+  const slashMatches = !isComposing && /^\/\S*$/.test(input) && dismissedDraft !== input ? filterSlashCommands(input) : [];
+  const slashMenuVisible = slashMatches.length > 0;
+
+  useEffect(() => {
+    setSlashIndex(0);
+  }, [input, isComposing, dismissedDraft, slashMatches.length]);
 
   useLayoutEffect(() => {
     const element = textareaRef.current;
@@ -266,13 +278,52 @@ export function ChatComposer({ placement, readOnly }: { placement: 'centered' | 
 
       {dragActive && <div className="absolute inset-0 z-20 rounded-3xl border-2 border-dashed flex items-center justify-center text-sm font-medium" style={{ borderColor: 'var(--mc-primary)', background: 'color-mix(in srgb, var(--mc-bg) 88%, transparent)', color: 'var(--mc-primary)' }}>松开即可添加图片（最多 4 张）</div>}
 
+      {slashMenuVisible && (
+        <div ref={slashListRef} role="listbox" aria-label="快捷指令" className={`absolute ${placement === 'docked' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 right-0 z-30 rounded-2xl border p-1.5 shadow-xl`} style={{ background: 'var(--mc-elevated)', borderColor: 'var(--mc-border)' }}>
+          {slashMatches.map((command: SlashCommand, index) => (
+            <button key={command.id} type="button" role="option" aria-selected={index === slashIndex} aria-label={`${command.trigger} ${command.label}`} className="w-full rounded-xl px-3 py-2 text-left cursor-pointer" style={{ background: index === slashIndex ? 'var(--mc-surface)' : 'transparent', color: 'var(--mc-fg)' }} onMouseDown={event => event.preventDefault()} onClick={() => { setInput(command.template); setDismissedDraft(null); textareaRef.current?.focus(); }}>
+              <span className="block text-sm font-medium">{command.trigger} · {command.label}</span>
+              <span className="block text-xs mt-0.5" style={{ color: 'var(--mc-fg-muted)' }}>{command.description}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         rows={2}
         value={input}
-        onChange={(event) => setInput(event.target.value)}
+        onChange={(event) => {
+          const next = event.target.value;
+          setInput(next);
+          if (next !== dismissedDraft) setDismissedDraft(null);
+        }}
+        onCompositionStart={() => setIsComposing(true)}
+        onCompositionEnd={() => setIsComposing(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          const composing = isComposing || event.nativeEvent.isComposing;
+          // 快捷指令选择优先于普通回车发送，选中后只填充模板不自动发送。
+          if (!composing && slashMenuVisible && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
+            setSlashIndex(current => (current + (event.key === 'ArrowDown' ? 1 : -1) + slashMatches.length) % slashMatches.length);
+            return;
+          }
+          if (!composing && slashMenuVisible && (event.key === 'Enter' || event.key === 'Tab')) {
+            event.preventDefault();
+            const command = slashMatches[slashIndex];
+            if (command) {
+              setInput(command.template);
+              setDismissedDraft(null);
+              textareaRef.current?.focus();
+            }
+            return;
+          }
+          if (event.key === 'Escape' && slashMenuVisible) {
+            event.preventDefault();
+            setDismissedDraft(input);
+            return;
+          }
+          if (event.key === 'Enter' && !event.shiftKey && !composing) {
             event.preventDefault();
             void submitCurrent();
           }

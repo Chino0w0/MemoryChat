@@ -332,7 +332,9 @@ export const MessageRow = memo(function MessageRow({
         {showMarkdown && (
           <MarkdownRenderer content={message.content} streaming={message.streaming} onImageClick={handleMarkdownImageClick} />
         )}
-        {message.note_updates?.filter(item => !item.undone).map(({ note }) => (
+        {message.note_updates?.filter(item => !item.undone).map(({ note }) => {
+          const sourceQuote = note.source_quote?.trim();
+          return (
           <div key={note.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-xs" style={{ borderColor: 'var(--mc-border)', color: 'var(--mc-fg-muted)' }}>
             <span>✦ 已自动更新 {note.space_id === ABOUT_ME_SPACE_ID ? '关于我.md' : '旧空间笔记'} · 「{note.heading}」</span>
             {note.space_id === ABOUT_ME_SPACE_ID ? (
@@ -344,8 +346,10 @@ export const MessageRow = memo(function MessageRow({
               </details>
             )}
             <button type="button" onClick={() => onUndoAutoNote(note, message.id)} className="underline">撤销</button>
+            {sourceQuote && <p className="basis-full text-[11px] leading-relaxed break-words line-clamp-2" title={sourceQuote}>原话：“{sourceQuote}”</p>}
           </div>
-        ))}
+          );
+        })}
         {!message.deliveryNote && Object.entries(message.postprocess_errors || {}).map(([stage, text]) => (
           <p key={stage} role="status" className="mc-delivery">{text} 聊天正文已保存。</p>
         ))}

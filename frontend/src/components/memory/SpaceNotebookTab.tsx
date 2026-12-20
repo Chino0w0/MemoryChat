@@ -62,6 +62,7 @@ export function AboutMeSections() {
     {!active.length && <p className="py-4 text-center" style={{ color: 'var(--mc-fg-muted)' }}>{spaceLoading ? '正在读取…' : '尚无维度，可以手动添加，也可以让 AI 从对话中学习。'}</p>}
     {active.map(note => {
       const highlighted = highlightedNoteId === note.id;
+      const sourceQuote = note.origin === 'auto' ? note.source_quote?.trim() : '';
       return <article key={note.id} ref={highlighted ? highlight : undefined} tabIndex={highlighted ? -1 : undefined}
         className="space-y-2 rounded-xl border p-3 leading-relaxed break-words"
         style={{ background: 'var(--mc-bg)', borderColor: highlighted ? 'var(--mc-primary)' : 'var(--mc-border)' }}>
@@ -71,6 +72,7 @@ export function AboutMeSections() {
             title={hidden.has(note.id) ? '此性格不可读' : '此性格可读'} className="mc-switch shrink-0" onClick={() => toggleNoteVisibilityForPersona(persona.id, note.id)} />
         </header>
         <MarkdownRenderer content={note.content} />
+        {sourceQuote && <p className="text-[11px] leading-relaxed break-words line-clamp-2" style={{ color: 'var(--mc-fg-muted)' }} title={sourceQuote}>原话：“{sourceQuote}”</p>}
         <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--mc-fg-muted)' }}>
           {note.origin === 'auto' && <span>✦ 自动学习</span>}
           {note.previous_content && <button type="button" aria-label={`撤销正文 ${note.heading}`} disabled={busyId !== null}
